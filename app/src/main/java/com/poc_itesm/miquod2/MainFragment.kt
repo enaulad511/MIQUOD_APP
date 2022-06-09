@@ -1,0 +1,528 @@
+package com.poc_itesm.miquod2
+
+import android.content.ContentUris
+import android.content.Context
+import android.database.Cursor
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.os.bundleOf
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import androidx.navigation.NavController
+import androidx.navigation.Navigation
+import org.opencv.android.OpenCVLoader
+import org.opencv.imgcodecs.Imgcodecs
+import java.util.*
+
+var pathImg: String = " "
+var flagPathAcquired: Boolean = false
+var selectionCalculation: String = "Concentration"
+var r1 = MyClassRectangle(2.0, 144.0, 295.0, 295.0)
+var helloViewModel: HelloViewModel = HelloViewModel()
+lateinit var parametersResult: MutableList<MutableMap<String, String>>
+var targetsRect: MutableMap<String, Float> = mutableMapOf("p0x" to 0f, "p0y" to 0f,
+    "p1x" to 0f, "p1y" to 0f, "p2x" to 0f, "p2y" to 0f, "p3x" to 0f, "p3y" to 0f)
+val storeTargetAreas: MutableList<MutableList<MyClassRectangle>> =
+    arrayListOf(arrayListOf(r1))  //[#of picture][#of target area]=>rectangle dimensions
+lateinit var storeParticlePositions: MutableList<MutableList<MutableList<MyClassPoint>>>
+var mainFlagShow = true
+var resultsFlagShow = false
+var thresholdValue = 90.0
+var textErrorMain = "Error"
+
+class MainFragment : Fragment() {
+    private var navController: NavController? = null
+    private var imageUriState = mutableStateOf<Uri?>(null)
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        // Inflate the layout for this fragment
+        parametersResult = arrayListOf(mutableMapOf(Pair("Mixing Index", 0.0.toString())))
+        resultsFlagShow = false
+        mainFlagShow = true
+        return ComposeView(requireContext()).apply {
+            setContent {
+                navController = Navigation.findNavController(this)
+                Main(Title = "Source selection")
+            }
+        }
+    }
+
+    @Composable
+    fun Main(Title: String) {
+        val openDialog by helloViewModel.errorFlag.observeAsState(initial = false)
+//        val openDialog = remember { mutableStateOf(false)  }
+
+        Column {
+            Surface(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    MyTitle(str = Title)
+                    MyIconConfiguration()
+                }
+            }
+            Column (
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+            ) {
+                MyButtonSelectImg()
+                MyImage()
+                DisplayRadioGroup()
+//            DisplayRectData()
+                SelectTargets()
+                MyCalculationButton()
+                ShowResults()
+                if (openDialog){
+                    AlertDialog(
+                        onDismissRequest = {
+                            helloViewModel.onError(false)
+                        },
+                        title = {
+                            Text(text = "Alert Message")
+                        },
+                        text = {
+                            Text(text = textErrorMain)
+                        },
+                        buttons = {
+                            Button(
+                                onClick = { helloViewModel.onError(false)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(text = "Dismiss")
+                            }
+                        }
+                    )
+                }
+
+            }
+        }
+
+    }
+
+    @Composable
+    private fun MyIconConfiguration() {
+        IconButton(
+            onClick = {
+                navController!!.navigate(R.id.action_mainFragment_to_configurationFragment2) }
+        ) {
+            Icon(Icons.Filled.MoreVert, "Configurations")
+        }
+    }
+
+    @Composable
+    fun MyTitle(str: String){
+        Text(
+            text = str, fontSize = 30.sp,
+            style = MaterialTheme.typography.h6,
+            modifier = Modifier
+                .fillMaxWidth(0.9f))
+    }
+
+    private val selectImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent())
+    {uri ->
+        imageUriState.value = uri
+        val uriPathHelper = URIPathHelper()
+        if (imageUriState.value != null){
+            val filePath = uriPathHelper.getPath(requireContext(), imageUriState.value!!)
+            pathImg= filePath.toString()
+            flagPathAcquired = true
+            helloViewModel.onImgSelected(true)
+        }
+    }
+    @Composable
+    fun MyButtonSelectImg(){
+        Button(
+            onClick = {
+                selectImageLauncher.launch("image/*")
+            }
+        ) {
+            Text(text = "Select Image")
+        }
+    }
+
+    @Composable
+    fun MyImage(){
+        if (imageUriState.value != null) {
+            println("Image selected")
+            println(pathImg)
+            val bitmap = MediaStore.Images.Media.getBitmap(
+                requireContext().contentResolver, imageUriState.value!!)
+            Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Image selected")
+        }else{
+
+            Image(
+                painterResource(id = R.drawable.ic_launcher_background),
+                contentDescription = "Test Image"
+            )
+        }
+
+    }
+
+    @Composable
+    fun DisplayRadioGroup(){
+        var selected by remember { mutableStateOf("Concentration Data") }
+        Row {
+            RadioButton(selected = selected == "Concentration Data",
+                onClick = { selected = "Concentration Data" })
+            Text(
+                text = "Concentration Data",
+                modifier = Modifier
+                    .clickable(onClick = {
+                        selected = "Concentration Data"
+                        selectionCalculation = "Concentration"
+                        helloViewModel.onResultsFinished(false)
+                        println(selectionCalculation)
+                    })
+                    .padding(start = 4.dp)
+            )
+            Spacer(modifier = Modifier.size(4.dp))
+            RadioButton(selected = selected == "Particle Tracking Data", onClick = { selected = "Particle Tracking Data" })
+            Text(
+                text = "Particle Tracking Data",
+                modifier = Modifier
+                    .clickable(onClick = {
+                        selected = "Particle Tracking Data"
+                        selectionCalculation = "Particle"
+                        helloViewModel.onResultsFinished(false)
+                        println(selectionCalculation)
+                    })
+                    .padding(start = 4.dp)
+            )
+        }
+    }
+
+    @Composable
+    fun SelectTargets(){
+        val flagImg by helloViewModel.stateImg.observeAsState(initial = false)
+        DisplaySelectTarget(flag = flagImg)
+
+    }
+    @Composable
+    fun DisplaySelectTarget(flag: Boolean){
+        if (flag){
+            val bundle = bundleOf(
+                "dataPath" to Paths(pathImg),
+                "dataUri" to UriImg(imageUriState.value!!))
+            Button(onClick = {
+                navController!!.navigate(R.id.action_mainFragment_to_targetsFragment,
+                    bundle)})
+            {
+                Text(text = "Select Targets")
+            }
+        }
+    }
+
+
+    @Composable
+    fun MyCalculationButton(){
+        Button(onClick = {
+            if (flagPathAcquired) {
+                mixingData()
+                helloViewModel.onResultsFinished(true)
+                resultsFlagShow = true
+            }else{
+                println("Select and Image first")
+                textErrorMain = "Select and Image first"
+                helloViewModel.onError(true)
+            }
+        }) {
+            Text(text = "Calculate")
+        }
+    }
+
+    @Composable
+    fun ShowResults(){
+        val flagResults by helloViewModel.stateRes.observeAsState(initial = false)
+        if (!resultsFlagShow){
+            helloViewModel.onResultsFinished(false)
+        }
+        DisplayResultData(
+            parameters = parametersResult,
+            flag = flagResults)
+    }
+
+    @Composable
+    fun DisplayResultData(parameters: List<Map<String, String>>, flag: Boolean){
+        if (flag){
+            val bundle = bundleOf(
+                "data" to Results(parameters),
+                "dataUri" to UriImg(imageUriState.value!!))
+            Button(onClick = {
+                navController!!.navigate(R.id.action_mainFragment_to_resultsFragment,
+                bundle)})
+            {
+            Text(text = "Show Results")
+            }
+        }
+
+    }
+
+    @Preview(showBackground = true)
+    @Composable
+    fun DefaultPreview() {
+        Main("welcome to main")
+    }
+}
+
+class HelloViewModel : ViewModel() {
+
+    // LiveData holds state which is observed by the UI
+    // (state flows down from ViewModel)
+    private val _results = MutableLiveData(false)
+    val stateRes: LiveData<Boolean> = _results
+    private val _point = MutableLiveData("P0")
+    val statePoint: LiveData<String> = _point
+    private val _imgFlag = MutableLiveData(false)
+    val stateImg: LiveData<Boolean> = _imgFlag
+    private val _targetNumber = MutableLiveData(0)
+    val indTarget: LiveData<Int> = _targetNumber
+    private val _indFlag = MutableLiveData(false)
+    val stateInd: LiveData<Boolean> = _indFlag
+    private val _indShow = MutableLiveData(0)
+    val indShow: LiveData<Int> = _indShow
+    private val _indFlagShow = MutableLiveData(false)
+    val stateIndShow: LiveData<Boolean> = _indFlagShow
+    private val _errorFlag = MutableLiveData(false)
+    val errorFlag: LiveData<Boolean> = _errorFlag
+    private val _targetNumberShow = MutableLiveData(0)
+    val indTargetShow: LiveData<Int> = _targetNumberShow
+    private val _indFlagThreshold = MutableLiveData(false)
+    val stateThreshold: LiveData<Boolean> = _indFlagThreshold
+    private val _valThreshold = MutableLiveData("80")
+    val stateThresholdValue: LiveData<String> = _valThreshold
+
+
+    // onNameChange is an event we're defining that the UI can invoke
+    // (events flow up from UI)
+    fun onResultsFinished(newFlagRes: Boolean){
+        _results.value = newFlagRes
+    }
+
+    fun onSelectedPoint(newPoint: String){
+        _point.value = newPoint
+    }
+
+    fun onChangeThreshold(newValue: String){
+        _valThreshold.value = newValue
+    }
+
+    fun onImgSelected(newImgFlag: Boolean){
+        _imgFlag.value = newImgFlag
+    }
+
+    fun onSelectedTarget(newIndTarget: Int){
+        _targetNumber.value = newIndTarget
+    }
+
+    fun onSelectedTargetDefined(newFlag: Boolean){
+        _indFlag.value = newFlag
+    }
+    fun onDefiningPoints(newInd: Int, newFlag: Boolean){
+        _indShow.value = newInd
+        _indFlagShow.value = newFlag
+    }
+
+    fun onError(newFlag: Boolean){
+        _errorFlag.value = newFlag
+    }
+
+    fun onSelectedTargetShow(newTarget: Int){
+        _targetNumberShow.value = newTarget
+    }
+
+    fun onThresholdError (newFlag: Boolean){
+        _indFlagThreshold.value = newFlag
+    }
+}
+
+
+class URIPathHelper {
+
+    fun getPath(context: Context, uri: Uri): String? {
+        val isKitKatorAbove = Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT
+        // DocumentProvider
+        if (isKitKatorAbove && DocumentsContract.isDocumentUri(context, uri)) {
+            // ExternalStorageProvider
+            if (isExternalStorageDocument(uri)) {
+                val docId = DocumentsContract.getDocumentId(uri)
+                val split = docId.split(":".toRegex()).toTypedArray()
+                val type = split[0]
+                if ("primary".equals(type, ignoreCase = true)) {
+                    return Environment.getExternalStorageDirectory().toString() + "/" + split[1]
+                }
+
+            } else if (isDownloadsDocument(uri)) {
+                val id = DocumentsContract.getDocumentId(uri)
+                val contentUri = ContentUris.withAppendedId(Uri.parse("content://downloads/public_downloads"), java.lang.Long.valueOf(id))
+                return getDataColumn(context, contentUri, null, null)
+            } else if (isMediaDocument(uri)) {
+                val docId = DocumentsContract.getDocumentId(uri)
+                val split = docId.split(":".toRegex()).toTypedArray()
+                val type = split[0]
+                var contentUri: Uri? = null
+                when (type) {
+                    "image" -> {
+                        contentUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    }
+                    "video" -> {
+                        contentUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    }
+                    "audio" -> {
+                        contentUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                    }
+                }
+                val selection = "_id=?"
+                val selectionArgs = arrayOf(split[1])
+                return getDataColumn(context, contentUri, selection, selectionArgs)
+            }
+        } else if ("content".equals(uri.scheme, ignoreCase = true)) {
+            return getDataColumn(context, uri, null, null)
+        } else if ("file".equals(uri.scheme, ignoreCase = true)) {
+            return uri.path
+        }
+        return null
+    }
+
+    private fun getDataColumn(context: Context, uri: Uri?, selection: String?, selectionArgs: Array<String>?): String? {
+        var cursor: Cursor? = null
+        val column = "_data"
+        val projection = arrayOf(column)
+        try {
+            cursor = context.contentResolver.query(uri!!, projection, selection, selectionArgs,null)
+            if (cursor != null && cursor.moveToFirst()) {
+                val columnIndex: Int = cursor.getColumnIndexOrThrow(column)
+                return cursor.getString(columnIndex)
+            }
+        } finally {
+            cursor?.close()
+        }
+        return null
+    }
+
+    private fun isExternalStorageDocument(uri: Uri): Boolean {
+        return "com.android.externalstorage.documents" == uri.authority
+    }
+
+    private fun isDownloadsDocument(uri: Uri): Boolean {
+        return "com.android.providers.downloads.documents" == uri.authority
+    }
+
+    private fun isMediaDocument(uri: Uri): Boolean {
+        return "com.android.providers.media.documents" == uri.authority
+    }
+}
+
+fun mixingData(){
+    val im = Imgcodecs.imread(pathImg)
+    for ((imgIndex,img) in storeTargetAreas.withIndex()){
+        for ((tgtIndex, tgt) in storeTargetAreas[imgIndex].withIndex()){
+            if (tgtIndex>0){
+                parametersResult.add(tgtIndex,
+                    mutableMapOf(Pair("Mixing Index", 0.0.toString())))
+            }else{
+                parametersResult[tgtIndex] =
+                    mutableMapOf(Pair("Mixing Index", 0.0.toString()))
+            }
+        }
+    }
+    val numberOfTargets = storeTargetAreas[0].size
+    //println("the width is ${data}")
+    val imgToProcesses: MutableList<MyBitMap> = arrayListOf(MyBitMap(im, 2))
+    val loadedImageInfo: MutableList<String> = arrayListOf("Img1")
+    val imagesWithReferences: MutableList<MutableList<RefImg>> = arrayListOf(arrayListOf(RefImg(0, 1.0)))
+//    val r1 = MyClassRectangle(2.0, 144.0, 295.0, 295.0)
+
+    /*val storeTargetAreas2: MutableList<MutableList<MyClassRectangle>> = arrayListOf(arrayListOf(r1))
+    val inletTargets: MutableList<MutableList<Int>> = arrayListOf(arrayListOf(0))
+    val imgToProcess2 = imgToProcesses*/
+    val storeConcentrationData: MutableList<MutableList<MutableList<MutableList<Double>>>> = arrayListOf(arrayListOf(arrayListOf(
+        arrayListOf(0.0))))
+    val darkCheckbox = false  // Dark Areas Higher concentration
+//    val loadedImageInfo2 = loadedImageInfo
+    val intensityMeasures: MutableList<MutableList<MutableList<Double>>> = arrayListOf(
+        arrayListOf(arrayListOf(0.0, 0.0), arrayListOf(0.0, 0.0)))  // type: List[List[float]] # [#picture][#target area]=>{σ,CoV,M,Cm,C_max,C_min, N}
+    val horizontalVarDiagrams: MutableList<MutableList<MutableList<Double>>> = arrayListOf(
+        arrayListOf(arrayListOf(0.0, 0.0)), arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture][#of target area]=> Horizontal Variogram
+    val verticalVarDiagrams: MutableList<MutableList<MutableList<Double>>> = arrayListOf(
+        arrayListOf(arrayListOf(0.0, 0.0)), arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture][#of target area]=> Vertical Variogram
+    /*var meanLengthScales: MutableList<MutableList<Coordinate>> = arrayListOf(arrayListOf(
+        Coordinate(0.0, 0.0)
+    ), arrayListOf(Coordinate(0.0,0.0)))     // [#of picture,#of target area].X=> Horizontal mean length scale; Y vert
+    var exposureIndexes: MutableList<MutableList<Double>> = arrayListOf(arrayListOf(0.0, 0.0),
+        arrayListOf(0.0, 0.0))  // [#of picture][#of target area]=> Exposure*/
+//    val thresholdValue = 90.0
+    if (!OpenCVLoader.initDebug()){
+        println("An error occurred  ")
+    }
+    val aux: BlobPack = blobDetectionImage(imgToProcesses, thresholdValue,storeTargetAreas)
+    storeParticlePositions = aux.storePartPos
+    val storeBlobRectangles = aux.storeBlobRectangles
+
+    for ((i,itemPoints) in storeParticlePositions[0].withIndex()){
+        println("particles detected $i: ${itemPoints.size}")
+        parametersResult[i]["ParticlesDetected"] = itemPoints.size.toString()
+    }
+    /*var maxStrTargetSel = false
+    var maxStrTransSel = false
+    var meanSpacing = 0  // Mean spacing between particles in a target area
+    var targetNum = 0  // Target area to define transect
+    var transRect = MyClassRectangle(0.0, 0.0, 1.0, 1.0)*/
+    val aux1: StrPack = initiateMaxStrThickness(imgToProcesses, storeParticlePositions, storeTargetAreas)
+    val meanSpacingParticles = aux1.meanPartSpacing
+    val definedTransects = aux1.definedTransects
+    val maxStriationThick = aux1.maxStrThickness
+    for ((i,item) in maxStriationThick[0].withIndex()){
+        parametersResult[i]["Max Striation Thickness"] = "%.4f".format(item)
+    }
+    println("Max striation calculated")
+    println(maxStriationThick)
+    println("defined transects calculated")
+    println(definedTransects)
+    println("mean spacing particles calculated")
+    println(meanSpacingParticles)
+    val storeConParticleData: MutableList<MutableList<List<List<Double>>>> = arrayListOf(arrayListOf(
+        arrayListOf(arrayListOf(0.0))))  // [#of picture][#of target area]=>Particle concentration array
+    val storeMaxStrThickness:MutableList<MutableList<Int>> = arrayListOf(arrayListOf(0, 0))// type: List[List[int]] # [#picture][#targetarea]=>Maximum Striation Thickness
+    val pnnDistribution: MutableList<MutableList<MutableList<Double>>> = arrayListOf(arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture,#of target area]=>PNN Distribution
+    val scaleSegregationIndexes: ArrayList<ArrayList<Double>> = arrayListOf(arrayListOf(0.0, 0.0))  // [#of picture,#of target area]=> {σf_pp, I_dis, Xg}
+    val dataMixing = FunctionsMixing(imgToProcesses, storeTargetAreas, storeConcentrationData,
+        imagesWithReferences, loadedImageInfo, darkCheckbox, intensityMeasures,
+        horizontalVarDiagrams, verticalVarDiagrams, storeParticlePositions, maxStriationThick,
+        storeConParticleData, pnnDistribution, meanSpacingParticles, definedTransects, parametersResult)
+    when (selectionCalculation){
+        "Concentration"-> dataMixing.mixingDimConcentrationData()
+        "Particle"-> dataMixing.mixingDimParticleData()
+    }
+    println("hello world fin")
+}
