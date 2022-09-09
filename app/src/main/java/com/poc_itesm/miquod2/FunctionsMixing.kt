@@ -736,41 +736,47 @@ class FunctionsMixing (
                 val distX = (width - col * mst) / 2
                 val row =  floor(height / mst)
                 val distY = (height - row * mst) / 2
-                concentration= MutableList(row.toInt()) { MutableList(col.toInt()) {0.0} }
-                n = 1
                 println("Limits $row, $col")
-                println("Limits con array ${concentration.size}, ${concentration[0].size}")
-                while (n <= row) {
-                    val yCmp = storeTargetAreas[i][j].y + distY
-                    val yStart = yCmp + (n - 1) * mst - 1
-                    val yLimit = yCmp + n * mst - 1
-                    m = 1
-                    while (m <= col) {
-                        val xComp = storeTargetAreas[i][j].x + distX
-                        xStart = xComp + (m - 1) * mst - 1
-                        xLimit = xComp + m * mst - 1
-                        nn= 0
-                        for (part in this.storePartPosition[i][j]) {
-                            x = part.x
-                            y = part.y
-                            if (x in xStart..xLimit-1 && y in yStart..yLimit-1) {
-                                nn += 1
+                println("values $width, $height, $mst")
+                if (row>0 && col>0){
+                    concentration= MutableList(row.toInt()) { MutableList(col.toInt()) {0.0} }
+                    n = 1
+                    println(concentration)
+                    println("Limits con array ${concentration.size}, ${concentration[0].size}")
+                    while (n <= row) {
+                        val yCmp = storeTargetAreas[i][j].y + distY
+                        val yStart = yCmp + (n - 1) * mst - 1
+                        val yLimit = yCmp + n * mst - 1
+                        m = 1
+                        while (m <= col) {
+                            val xComp = storeTargetAreas[i][j].x + distX
+                            xStart = xComp + (m - 1) * mst - 1
+                            xLimit = xComp + m * mst - 1
+                            nn = 0
+                            for (part in this.storePartPosition[i][j]) {
+                                x = part.x
+                                y = part.y
+                                if (x in xStart..xLimit - 1 && y in yStart..yLimit - 1) {
+                                    nn += 1
+                                }
                             }
+                            area = mst * mst
+                            concentration[n - 1][m - 1] = nn / (area * 1.0)
+                            m += 1
                         }
-                        area = mst * mst
-                        concentration[n - 1][m-1] = nn / (area * 1.0)
-                        m += 1
+                        n += 1
                     }
-                    n += 1
+                    if (j>0){
+                        storeConParticleData[i].add(j, concentration)
+                    }else{
+                        storeConParticleData[i][j] = concentration
+                    }
+                    j += 1
+                    println("stored concentration: $j")
+                }else{
+                    println("No concentration data can be calculated")
                 }
 
-                if (j>0){
-                    storeConParticleData[i].add(j, concentration)
-                }else{
-                    storeConParticleData[i][j] = concentration
-                }
-                j += 1
-                println("stored concentration: $j")
             }
             i += 1
         }
@@ -1640,12 +1646,13 @@ fun blobDetectionImage(imgToProcesses: MutableList<MyBitMap>, thresholdValue: Do
         arrayListOf(arrayListOf(arrayListOf(MyClassPoint(0.0, 0.0)))) // type: List[List[Point]]
     // Multiple object detection----------------------------------------------------------
     // Filter by Area.
-    val areaBlob = arrayOf(25f, 35f * 25f)
+    val areaBlob = arrayOf(limitAreMin, limitAreMax)
     val blobCounter = BlobDetector(
-        threshold = arrayOf(120f, 255f), flagArea = true,
-        limitArea = areaBlob, flagCircularity = false, minCir = 0.5f, flagConvexity = true,
-        convexity = arrayOf(0.01f, 10f), flagInertia = true, ratioInertia = arrayOf(0.1f, 10f),
-        flagColor = false
+        threshold = arrayOf(thresholdBlobMin.toFloat(), thresholdBlobMax.toFloat()),
+        flagArea = flagBlobArea, limitArea = areaBlob, flagCircularity = flagBlobCircularity,
+        minCir = minCircularity, flagConvexity = flagBlobConvexity,
+        convexity = arrayOf(limitConvMin, limitConvMax), flagInertia = flagBlobInertia,
+        ratioInertia = arrayOf(limitRatioInertiaMin, limitRatioInertiaMax), flagColor = flagBlobColor
     )
     // Filter IMAGE---------------------------------------------------------------------
     var imgIndex = 0  //Image index

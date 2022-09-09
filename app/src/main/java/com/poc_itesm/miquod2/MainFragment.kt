@@ -38,7 +38,6 @@ import androidx.navigation.NavController
 import androidx.navigation.Navigation
 import org.opencv.android.OpenCVLoader
 import org.opencv.imgcodecs.Imgcodecs
-import java.util.*
 
 var pathImg: String = " "
 var flagPathAcquired: Boolean = false
@@ -54,6 +53,20 @@ lateinit var storeParticlePositions: MutableList<MutableList<MutableList<MyClass
 var mainFlagShow = true
 var resultsFlagShow = false
 var thresholdValue = 90.0
+var thresholdBlobMin = 120.0
+var thresholdBlobMax = 255.0
+var flagBlobArea = false
+var limitAreMin = 25.0f
+var limitAreMax = 875.0f
+var flagBlobCircularity = false
+var minCircularity = 0.1f
+var flagBlobConvexity = false
+var limitConvMin = 0.0f
+var limitConvMax = 10.0f
+var flagBlobInertia = true
+var limitRatioInertiaMin = 0.0f
+var limitRatioInertiaMax = 0.5f
+var flagBlobColor = false
 var textErrorMain = "Error"
 
 class MainFragment : Fragment() {
@@ -207,7 +220,8 @@ class MainFragment : Fragment() {
                     .padding(start = 4.dp)
             )
             Spacer(modifier = Modifier.size(4.dp))
-            RadioButton(selected = selected == "Particle Tracking Data", onClick = { selected = "Particle Tracking Data" })
+            RadioButton(selected = selected == "Particle Tracking Data",
+                onClick = { selected = "Particle Tracking Data" })
             Text(
                 text = "Particle Tracking Data",
                 modifier = Modifier
@@ -321,7 +335,26 @@ class HelloViewModel : ViewModel() {
     val stateThreshold: LiveData<Boolean> = _indFlagThreshold
     private val _valThreshold = MutableLiveData("80")
     val stateThresholdValue: LiveData<String> = _valThreshold
-
+    // Threshold blob variables
+    private val _indFlagThresholdMin = MutableLiveData(false)
+    val stateThresholdMin: LiveData<Boolean> = _indFlagThresholdMin
+    private val _valThresholdMin = MutableLiveData("120")
+    val stateThresholdMinValue: LiveData<String> = _valThresholdMin
+    private val _indFlagThresholdMax = MutableLiveData(false)
+    val stateThresholdMax: LiveData<Boolean> = _indFlagThresholdMax
+    private val _valThresholdMax = MutableLiveData("255")
+    val stateThresholdMaxValue: LiveData<String> = _valThresholdMax
+    // Area blob variables
+    private val _indFlagAreaBlob = MutableLiveData(false)
+    val stateAreaBlob: LiveData<Boolean> = _indFlagAreaBlob
+    private val _indFlagAreaBlobMin = MutableLiveData(false)
+    val stateAreaBlobMin: LiveData<Boolean> = _indFlagAreaBlobMin
+    private val _valAreaBlobMin = MutableLiveData("25")
+    val stateAreaBlobMinValue: LiveData<String> = _valAreaBlobMin
+    private val _indFlagAreaBlobMax = MutableLiveData(false)
+    val stateAreaBlobMax: LiveData<Boolean> = _indFlagAreaBlobMax
+    private val _valAreaBlobMax = MutableLiveData("875")
+    val stateAreaBlobMaxValue: LiveData<String> = _valAreaBlobMax
 
     // onNameChange is an event we're defining that the UI can invoke
     // (events flow up from UI)
@@ -333,9 +366,6 @@ class HelloViewModel : ViewModel() {
         _point.value = newPoint
     }
 
-    fun onChangeThreshold(newValue: String){
-        _valThreshold.value = newValue
-    }
 
     fun onImgSelected(newImgFlag: Boolean){
         _imgFlag.value = newImgFlag
@@ -361,9 +391,50 @@ class HelloViewModel : ViewModel() {
         _targetNumberShow.value = newTarget
     }
 
+    fun onChangeThreshold(newValue: String){
+        _valThreshold.value = newValue
+    }
+
     fun onThresholdError (newFlag: Boolean){
         _indFlagThreshold.value = newFlag
     }
+
+    fun onChangeThresholdMin(newValue: String){
+        _valThresholdMin.value = newValue
+    }
+
+    fun onThresholdMinError (newFlag: Boolean){
+        _indFlagThresholdMin.value = newFlag
+    }
+
+    fun onChangeThresholdMax(newValue: String){
+        _valThresholdMax.value = newValue
+    }
+
+    fun onThresholdMaxError (newFlag: Boolean){
+        _indFlagThresholdMax.value = newFlag
+    }
+
+    fun onAreaBlobSelected (newFlag: Boolean){
+        _indFlagAreaBlob.value = newFlag
+    }
+
+    fun onChangeAreaBlobMin(newValue: String){
+        _valAreaBlobMin.value = newValue
+    }
+
+    fun onAreaBlobMinError (newFlag: Boolean){
+        _indFlagAreaBlobMin.value = newFlag
+    }
+
+    fun onChangeAreaBlobMax(newValue: String){
+        _valAreaBlobMax.value = newValue
+    }
+
+    fun onAreaBlobMaxError (newFlag: Boolean){
+        _indFlagAreaBlobMax.value = newFlag
+    }
+
 }
 
 

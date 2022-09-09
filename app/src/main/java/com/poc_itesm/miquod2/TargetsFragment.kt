@@ -71,6 +71,17 @@ class TargetsFragment : Fragment() {
         }
     }
 
+    private fun limits(value: Float, maxValue: Int): Float {
+        var output = value
+        if (value.toInt()>maxValue){
+            output = maxValue.toFloat()
+        }
+        if (value.toInt()<0){
+            output = 0f
+        }
+        return output
+    }
+
     @Composable
     fun Main(Title: String) {
         Column (
@@ -147,13 +158,18 @@ class TargetsFragment : Fragment() {
         val heightImg = bitmap.height
         val arOriginal = widthImg.toFloat()/heightImg.toFloat()
         val screenWidthVerticalPosition = 1080
+        val verticalHeight = screenWidthVerticalPosition.toFloat()/ arOriginal
+        val arPointsW = widthImg.toFloat()/screenWidthVerticalPosition
+        val arPointsH = heightImg.toFloat()/verticalHeight
         var scaleFlag = false
         if (widthImg>screenWidthVerticalPosition){
             scaleFlag = true
             println("scale activated targets")
             bitmap = Bitmap.createScaledBitmap(bitmap,
-                1080, (1080f/arOriginal).toInt(), false)
+                screenWidthVerticalPosition, (verticalHeight).toInt(), false)
         }
+        var arx = 1f
+        var ary = 1f
 
         /*Image(bitmap = bitmap.asImageBitmap(),
             contentDescription = "Image selected",
@@ -212,29 +228,30 @@ class TargetsFragment : Fragment() {
                     when (motionEvent.action) {
                         MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                             helloViewModel.onDefiningPoints(selectionTarget, false)
-                            var ar = 1f
+
                             if (scaleFlag) {
-                                ar = arOriginal
+                                arx = arPointsW
+                                ary = arPointsH
                             }
                             when (selectionPoint) {
                                 "P0" -> {
-                                    targetsRect["p0x"] = touchY * ar
-                                    targetsRect["p0y"] = touchX * ar
+                                    targetsRect["p0x"] = limits(touchY * ary, heightImg)
+                                    targetsRect["p0y"] = limits(touchX * arx, widthImg)
                                     helloViewModel.onSelectedPoint("P0")
                                 }
                                 "P1" -> {
-                                    targetsRect["p1x"] = touchY * ar
-                                    targetsRect["p1y"] = touchX * ar
+                                    targetsRect["p1x"] = limits(touchY * ary, heightImg)
+                                    targetsRect["p1y"] = limits(touchX * arx, widthImg)
                                     helloViewModel.onSelectedPoint("P1")
                                 }
                                 "P2" -> {
-                                    targetsRect["p2x"] = touchY * ar
-                                    targetsRect["p2y"] = touchX * ar
+                                    targetsRect["p2x"] = limits(touchY * ary, heightImg)
+                                    targetsRect["p2y"] = limits(touchX * arx, widthImg)
                                     helloViewModel.onSelectedPoint("P2")
                                 }
                                 "P3" -> {
-                                    targetsRect["p3x"] = touchY * ar
-                                    targetsRect["p3y"] = touchX * ar
+                                    targetsRect["p3x"] = limits(touchY * ary, heightImg)
+                                    targetsRect["p3y"] = limits(touchX * arx, widthImg)
                                     helloViewModel.onSelectedPoint("P3")
                                 }
 
@@ -246,6 +263,10 @@ class TargetsFragment : Fragment() {
                     }
                 }
         ){
+            if (scaleFlag) {
+                arx = arPointsW
+                ary = arPointsH
+            }
             drawImage(
                 image = bitmap.asImageBitmap()
                 )
@@ -256,9 +277,9 @@ class TargetsFragment : Fragment() {
             )
             drawRect(
                 color = Color(0xFFFFFF9C),
-                topLeft = Offset(targetsRect["p0y"]!!, targetsRect["p0x"]!!),
-                size = Size(width = targetsRect["p3y"]!!-targetsRect["p0y"]!!,
-                    height = targetsRect["p3x"]!!-targetsRect["p0x"]!!),
+                topLeft = Offset(targetsRect["p0y"]!!/arx, targetsRect["p0x"]!!/ary),
+                size = Size(width = targetsRect["p3y"]!!/arx-targetsRect["p0y"]!!/arx,
+                    height = targetsRect["p3x"]!!/ary-targetsRect["p0x"]!!/ary),
                 style = Stroke(
                     width = 3.dp.toPx(),
                     miter = 5.dp.toPx(),
