@@ -56,16 +56,17 @@ var thresholdValue = 90.0
 var thresholdBlobMin = 120.0
 var thresholdBlobMax = 255.0
 var flagBlobArea = false
-var limitAreMin = 25.0f
-var limitAreMax = 875.0f
+var limitAreaMin = 25.0f
+var limitAreaMax = 875.0f
 var flagBlobCircularity = false
 var minCircularity = 0.1f
+var maxCircularity = 1.0f
 var flagBlobConvexity = false
-var limitConvMin = 0.0f
-var limitConvMax = 10.0f
+var limitConvMin = 0.01f
+var limitConvMax = 1.0f
 var flagBlobInertia = true
-var limitRatioInertiaMin = 0.0f
-var limitRatioInertiaMax = 0.5f
+var limitRatioInertiaMin = 0.1f
+var limitRatioInertiaMax = 1.0f
 var flagBlobColor = false
 var textErrorMain = "Error"
 
@@ -355,6 +356,42 @@ class HelloViewModel : ViewModel() {
     val stateAreaBlobMax: LiveData<Boolean> = _indFlagAreaBlobMax
     private val _valAreaBlobMax = MutableLiveData("875")
     val stateAreaBlobMaxValue: LiveData<String> = _valAreaBlobMax
+    // Circularity blob variables
+    private val _indFlagCirBlob = MutableLiveData(false)
+    val stateCirBlob: LiveData<Boolean> = _indFlagCirBlob
+    private val _indFlagCirBlobMin = MutableLiveData(false)
+    val stateCirBlobMin: LiveData<Boolean> = _indFlagCirBlobMin
+    private val _valCirBlobMin = MutableLiveData("0.5")
+    val stateCirBlobMinValue: LiveData<String> = _valCirBlobMin
+    private val _indFlagCirBlobMax = MutableLiveData(false)
+    val stateCirBlobMax: LiveData<Boolean> = _indFlagCirBlobMax
+    private val _valCirBlobMax = MutableLiveData("1.0")
+    val stateCirBlobMaxValue: LiveData<String> = _valCirBlobMax
+    // Convexity blob variables
+    private val _indFlagConBlob = MutableLiveData(false)
+    val stateConBlob: LiveData<Boolean> = _indFlagConBlob
+    private val _indFlagConBlobMin = MutableLiveData(false)
+    val stateConBlobMin: LiveData<Boolean> = _indFlagConBlobMin
+    private val _valConBlobMin = MutableLiveData("0.01")
+    val stateConBlobMinValue: LiveData<String> = _valConBlobMin
+    private val _indFlagConBlobMax = MutableLiveData(false)
+    val stateConBlobMax: LiveData<Boolean> = _indFlagConBlobMax
+    private val _valConBlobMax = MutableLiveData("1.0")
+    val stateConBlobMaxValue: LiveData<String> = _valConBlobMax
+    // Ratio of inertia blob variables
+    private val _indFlagIneBlob = MutableLiveData(false)
+    val stateIneBlob: LiveData<Boolean> = _indFlagIneBlob
+    private val _indFlagIneBlobMin = MutableLiveData(false)
+    val stateIneBlobMin: LiveData<Boolean> = _indFlagIneBlobMin
+    private val _valIneBlobMin = MutableLiveData("0.1")
+    val stateIneBlobMinValue: LiveData<String> = _valIneBlobMin
+    private val _indFlagIneBlobMax = MutableLiveData(false)
+    val stateIneBlobMax: LiveData<Boolean> = _indFlagIneBlobMax
+    private val _valIneBlobMax = MutableLiveData("1.0")
+    val stateIneBlobMaxValue: LiveData<String> = _valIneBlobMax
+    // Color flag blob variable
+    private val _indFlagColorBlob = MutableLiveData(false)
+    val stateColorBlob: LiveData<Boolean> = _indFlagColorBlob
 
     // onNameChange is an event we're defining that the UI can invoke
     // (events flow up from UI)
@@ -433,6 +470,70 @@ class HelloViewModel : ViewModel() {
 
     fun onAreaBlobMaxError (newFlag: Boolean){
         _indFlagAreaBlobMax.value = newFlag
+    }
+
+    fun onCirBlobSelected (newFlag: Boolean){
+        _indFlagCirBlob.value = newFlag
+    }
+
+    fun onChangeCirBlobMin(newValue: String){
+        _valCirBlobMin.value = newValue
+    }
+
+    fun onCirBlobMinError (newFlag: Boolean){
+        _indFlagCirBlobMin.value = newFlag
+    }
+
+    fun onChangeCirBlobMax(newValue: String){
+        _valCirBlobMax.value = newValue
+    }
+
+    fun onCirBlobMaxError (newFlag: Boolean){
+        _indFlagCirBlobMax.value = newFlag
+    }
+
+    fun onConBlobSelected (newFlag: Boolean){
+        _indFlagConBlob.value = newFlag
+    }
+
+    fun onChangeConBlobMin(newValue: String){
+        _valConBlobMin.value = newValue
+    }
+
+    fun onConBlobMinError (newFlag: Boolean){
+        _indFlagConBlobMin.value = newFlag
+    }
+
+    fun onChangeConBlobMax(newValue: String){
+        _valConBlobMax.value = newValue
+    }
+
+    fun onConBlobMaxError (newFlag: Boolean){
+        _indFlagConBlobMax.value = newFlag
+    }
+
+    fun onIneBlobSelected (newFlag: Boolean){
+        _indFlagIneBlob.value = newFlag
+    }
+
+    fun onChangeIneBlobMin(newValue: String){
+        _valIneBlobMin.value = newValue
+    }
+
+    fun onIneBlobMinError (newFlag: Boolean){
+        _indFlagIneBlobMin.value = newFlag
+    }
+
+    fun onChangeIneBlobMax(newValue: String){
+        _valIneBlobMax.value = newValue
+    }
+
+    fun onIneBlobMaxError (newFlag: Boolean){
+        _indFlagIneBlobMax.value = newFlag
+    }
+
+    fun onColorBlobSelected (newFlag: Boolean){
+        _indFlagColorBlob.value = newFlag
     }
 
 }

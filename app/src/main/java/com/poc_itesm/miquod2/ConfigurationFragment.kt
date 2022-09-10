@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
@@ -57,7 +59,480 @@ class ConfigurationFragment : Fragment() {
             ThresholdInput()
             ThresholdBlobInput()
             DisplayAreaBlobFilter()
+            DisplayCirBlobFilter()
+            DisplayConBlobFilter()
+            DisplayInertiaBlobFilter()
+            DisplayColorBlobFilter()
+        }
+    }
 
+    @Composable
+    fun DisplayColorBlobFilter() {
+        val filterFlagColorBlob by helloViewModel.stateColorBlob.observeAsState(initial = false)
+        val localFocusManager = LocalFocusManager.current
+        Text(text = "Inertia blob filters")
+        Row {
+            IconToggleButton(
+                checked = filterFlagColorBlob,
+                onCheckedChange = {
+                    println("Filtered by Con changed to: $it")
+                    flagBlobColor = it
+                    helloViewModel.onColorBlobSelected(it)
+                }) {
+                Icon(
+                    imageVector = if (filterFlagColorBlob) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    contentDescription = //4
+                    if (filterFlagColorBlob) "Filtered by Con"
+                    else "Not filtered by Con",
+                    tint = Color(0xFF26C6DA)
+                )
+            }
+            Spacer(modifier = Modifier.size(14.dp))
+            Text(
+                text = if (filterFlagColorBlob) "Clear dyes" else "Dark dyes",
+                color = if (filterFlagColorBlob) Color.LightGray else Color.DarkGray,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+
+    @Composable
+    fun DisplayInertiaBlobFilter() {
+        val filterFlagIneBlob by helloViewModel.stateIneBlob.observeAsState(initial = false)
+        val openDialogMin by helloViewModel.stateIneBlobMin.observeAsState(initial = false)
+        val textMin by helloViewModel.stateIneBlobMinValue.observeAsState(initial = "0.01")
+        val openDialogMax by helloViewModel.stateIneBlobMax.observeAsState(initial = false)
+        val textMax by helloViewModel.stateIneBlobMaxValue.observeAsState(initial = "1.0")
+//        var checked by remember { mutableStateOf(false) } //1
+        val localFocusManager = LocalFocusManager.current
+        Text(text = "Inertia blob filters")
+        Row {
+            IconToggleButton(
+                checked = filterFlagIneBlob,
+                onCheckedChange = {
+                    println("Filtered by Con changed to: $it")
+                    flagBlobConvexity = it
+                    helloViewModel.onIneBlobSelected(it)
+                }) {
+                Icon(
+                    imageVector = if (filterFlagIneBlob) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    contentDescription = //4
+                    if (filterFlagIneBlob) "Filtered by Con"
+                    else "Not filtered by Con",
+                    tint = Color(0xFF26C6DA)
+                )
+            }
+            Spacer(modifier = Modifier.size(14.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMin,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeIneBlobMin(newValue)
+                },
+                label = {
+                    Text("Min")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon min")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMin.isNotEmpty()) {
+                            try{
+                                val valueT = textMin.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in 0.0..1.0) {
+                                        limitConvMin= valueT.toFloat()
+                                        helloViewModel.onIneBlobMinError(false)
+                                    }else{
+                                        println("Invalid values 10")
+                                        typeErr = 10
+                                        textError = "Invalid value, it must be between 0 and 1.0, so value set to default"
+                                        helloViewModel.onIneBlobMinError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 10")
+                                    typeErr = 10
+                                    helloViewModel.onIneBlobMinError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 10 : $e")
+                                typeErr = 10
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onIneBlobMinError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 10")
+                            typeErr = 10
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onIneBlobMinError(true)
+                            helloViewModel.onChangeIneBlobMin("0.01")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+            Spacer(modifier = Modifier.size(4.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMax,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeIneBlobMax(newValue)
+                },
+                label = {
+                    Text("Max")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon max")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMax.isNotEmpty()) {
+                            try{
+                                val valueT = textMax.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in thresholdBlobMin..1.0) {
+                                        limitConvMax = valueT.toFloat()
+                                        helloViewModel.onIneBlobMaxError(false)
+                                    }else{
+                                        println("Invalid values 11")
+                                        typeErr = 11
+                                        textError = "Invalid value, it must be between Min and 1.0, so value set to default"
+                                        helloViewModel.onIneBlobMaxError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 11")
+                                    typeErr = 11
+                                    helloViewModel.onIneBlobMaxError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 11: $e")
+                                typeErr = 11
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onIneBlobMaxError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 11")
+                            typeErr = 11
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onIneBlobMaxError(true)
+                            helloViewModel.onChangeIneBlobMax("1.0")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+        }
+        if (openDialogMin || openDialogMax){
+            println("textMin: $textMin")
+            println(openDialogMin)
+            println("textMax: $textMax")
+            println(openDialogMax)
+            PopMessage(text = textError, 255.0, typeErr)
+        }
+    }
+
+    @Composable
+    fun DisplayConBlobFilter() {
+        val filterFlagConBlob by helloViewModel.stateConBlob.observeAsState(initial = false)
+        val openDialogMin by helloViewModel.stateConBlobMin.observeAsState(initial = false)
+        val textMin by helloViewModel.stateConBlobMinValue.observeAsState(initial = "0.01")
+        val openDialogMax by helloViewModel.stateConBlobMax.observeAsState(initial = false)
+        val textMax by helloViewModel.stateConBlobMaxValue.observeAsState(initial = "1.0")
+//        var checked by remember { mutableStateOf(false) } //1
+        val localFocusManager = LocalFocusManager.current
+        Text(text = "Convexity blob filters")
+        Row {
+            IconToggleButton(
+                checked = filterFlagConBlob,
+                onCheckedChange = {
+                    println("Filtered by Con changed to: $it")
+                    flagBlobConvexity = it
+                    helloViewModel.onConBlobSelected(it)
+                }) {
+                Icon(
+                    imageVector = if (filterFlagConBlob) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    contentDescription = //4
+                    if (filterFlagConBlob) "Filtered by Con"
+                    else "Not filtered by Con",
+                    tint = Color(0xFF26C6DA)
+                )
+            }
+            Spacer(modifier = Modifier.size(14.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMin,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeConBlobMin(newValue)
+                },
+                label = {
+                    Text("Min")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon min")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMin.isNotEmpty()) {
+                            try{
+                                val valueT = textMin.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in 0.0..1.0) {
+                                        limitConvMin= valueT.toFloat()
+                                        helloViewModel.onConBlobMinError(false)
+                                    }else{
+                                        println("Invalid values 8")
+                                        typeErr = 8
+                                        textError = "Invalid value, it must be between 0 and 1.0, so value set to default"
+                                        helloViewModel.onConBlobMinError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 8")
+                                    typeErr = 8
+                                    helloViewModel.onConBlobMinError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 8 : $e")
+                                typeErr = 8
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onConBlobMinError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 8")
+                            typeErr = 8
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onConBlobMinError(true)
+                            helloViewModel.onChangeConBlobMin("0.01")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+            Spacer(modifier = Modifier.size(4.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMax,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeConBlobMax(newValue)
+                },
+                label = {
+                    Text("Max")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon max")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMax.isNotEmpty()) {
+                            try{
+                                val valueT = textMax.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in thresholdBlobMin..1.0) {
+                                        limitConvMax = valueT.toFloat()
+                                        helloViewModel.onConBlobMaxError(false)
+                                    }else{
+                                        println("Invalid values 9")
+                                        typeErr = 9
+                                        textError = "Invalid value, it must be between Min and 1.0, so value set to default"
+                                        helloViewModel.onConBlobMaxError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 9")
+                                    typeErr = 9
+                                    helloViewModel.onConBlobMaxError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 9: $e")
+                                typeErr = 9
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onConBlobMaxError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 9")
+                            typeErr = 9
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onConBlobMaxError(true)
+                            helloViewModel.onChangeConBlobMax("1.0")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+        }
+        if (openDialogMin || openDialogMax){
+            println("textMin: $textMin")
+            println(openDialogMin)
+            println("textMax: $textMax")
+            println(openDialogMax)
+            PopMessage(text = textError, 255.0, typeErr)
+        }
+    }
+
+    @Composable
+    private fun DisplayCirBlobFilter() {
+        val filterFlagCirBlob by helloViewModel.stateCirBlob.observeAsState(initial = false)
+        val openDialogMin by helloViewModel.stateCirBlobMin.observeAsState(initial = false)
+        val textMin by helloViewModel.stateCirBlobMinValue.observeAsState(initial = "0.5")
+        val openDialogMax by helloViewModel.stateCirBlobMax.observeAsState(initial = false)
+        val textMax by helloViewModel.stateCirBlobMaxValue.observeAsState(initial = "1.0")
+//        var checked by remember { mutableStateOf(false) } //1
+        val localFocusManager = LocalFocusManager.current
+        Text(text = "Circularity blob filters")
+        Row {
+            IconToggleButton(
+                checked = filterFlagCirBlob,
+                onCheckedChange = {
+                    println("Filtered by Cir changed to: $it")
+                    flagBlobCircularity = it
+                    helloViewModel.onCirBlobSelected(it)
+                }) {
+                Icon(
+                    imageVector = if (filterFlagCirBlob) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    contentDescription = //4
+                    if (filterFlagCirBlob) "Filtered by Cir"
+                    else "Not filtered by Cir",
+                    tint = Color(0xFF26C6DA)
+                )
+            }
+            Spacer(modifier = Modifier.size(14.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMin,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeCirBlobMin(newValue)
+                },
+                label = {
+                    Text("Min")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon min")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMin.isNotEmpty()) {
+                            try{
+                                val valueT = textMin.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in 0.0..1.0) {
+                                        minCircularity = valueT.toFloat()
+                                        helloViewModel.onCirBlobMinError(false)
+                                    }else{
+                                        println("Invalid values 6")
+                                        typeErr = 6
+                                        textError = "Invalid value, it must be between 0 and 1.0, so value set to default"
+                                        helloViewModel.onCirBlobMinError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 6")
+                                    typeErr = 6
+                                    helloViewModel.onCirBlobMinError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 6 : $e")
+                                typeErr = 6
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onCirBlobMinError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 6")
+                            typeErr = 6
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onCirBlobMinError(true)
+                            helloViewModel.onChangeCirBlobMin("0.5")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+            Spacer(modifier = Modifier.size(4.dp))
+            TextField(
+                modifier = Modifier.width(100.dp),
+                value = textMax,
+                onValueChange = { newValue ->
+                    helloViewModel.onChangeCirBlobMax(newValue)
+                },
+                label = {
+                    Text("Max")
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                leadingIcon = {
+                    Icon(Icons.Filled.Edit, "Icon max")
+                },
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if(textMax.isNotEmpty()) {
+                            try{
+                                val valueT = textMax.toDouble()
+                                if (!valueT.isNaN()) {
+                                    if (valueT in thresholdBlobMin..1.0) {
+                                        maxCircularity = valueT.toFloat()
+                                        helloViewModel.onCirBlobMaxError(false)
+                                    }else{
+                                        println("Invalid values 7")
+                                        typeErr = 7
+                                        textError = "Invalid value, it must be between Min and 1.0, so value set to default"
+                                        helloViewModel.onCirBlobMaxError(true)
+                                    }
+                                } else {
+                                    println("Invalid Threshold Value signs 7")
+                                    typeErr = 7
+                                    helloViewModel.onCirBlobMaxError(true)
+                                }
+                            }catch(e: Exception){
+                                println("Exception on conversion 7: $e")
+                                typeErr = 7
+                                textError = "Error on conversion: $e, so value set to default"
+                                helloViewModel.onCirBlobMaxError(true)
+                            }
+
+                        }else{
+                            println("Invalid Threshold Value 7")
+                            typeErr = 7
+                            textError = "Threshold value is empty, so default value assigned"
+                            helloViewModel.onCirBlobMaxError(true)
+                            helloViewModel.onChangeCirBlobMax("1.0")
+                        }
+                        localFocusManager.clearFocus()
+                    }
+                )
+            )
+        }
+        if (openDialogMin || openDialogMax){
+            println("textMin: $textMin")
+            println(openDialogMin)
+            println("textMax: $textMax")
+            println(openDialogMax)
+            PopMessage(text = textError, 255.0, typeErr)
         }
     }
 
@@ -302,7 +777,7 @@ class ConfigurationFragment : Fragment() {
                                 val valueT = textMin.toDouble()
                                 if (!valueT.isNaN()) {
                                     if (valueT>0 && valueT<2055) {
-                                        limitAreMin = valueT.toFloat()
+                                        limitAreaMin = valueT.toFloat()
                                         helloViewModel.onAreaBlobMinError(false)
                                     }else{
                                         println("Invalid values 4")
@@ -357,7 +832,7 @@ class ConfigurationFragment : Fragment() {
                                 val valueT = textMax.toDouble()
                                 if (!valueT.isNaN()) {
                                     if (valueT> thresholdBlobMin && valueT<10000) {
-                                        thresholdBlobMax = valueT
+                                        limitAreaMax = valueT.toFloat()
                                         helloViewModel.onAreaBlobMaxError(false)
                                     }else{
                                         println("Invalid values 5")
@@ -435,15 +910,51 @@ class ConfigurationFragment : Fragment() {
                             }
                             4->{
                                 println("error type: $typeError")
-                                limitAreMin = argDefault.toFloat()
+                                limitAreaMin = argDefault.toFloat()
                                 helloViewModel.onChangeAreaBlobMin("25")
                                 helloViewModel.onAreaBlobMinError(false)
                             }
                             5->{
                                 println("error type: $typeError")
-                                limitAreMax = argDefault.toFloat()
+                                limitAreaMax = argDefault.toFloat()
                                 helloViewModel.onChangeAreaBlobMax("875")
                                 helloViewModel.onAreaBlobMaxError(false)
+                            }
+                            6->{
+                                println("error type: $typeError")
+                                minCircularity = argDefault.toFloat()
+                                helloViewModel.onChangeCirBlobMin("0.5")
+                                helloViewModel.onCirBlobMinError(false)
+                            }
+                            7->{
+                                println("error type: $typeError")
+                                maxCircularity = argDefault.toFloat()
+                                helloViewModel.onChangeCirBlobMax("1.0")
+                                helloViewModel.onCirBlobMaxError(false)
+                            }
+                            8->{
+                                println("error type: $typeError")
+                                limitConvMin = argDefault.toFloat()
+                                helloViewModel.onChangeConBlobMin("0.01")
+                                helloViewModel.onConBlobMinError(false)
+                            }
+                            9->{
+                                println("error type: $typeError")
+                                limitConvMax = argDefault.toFloat()
+                                helloViewModel.onChangeConBlobMax("1.0")
+                                helloViewModel.onConBlobMaxError(false)
+                            }
+                            10->{
+                                println("error type: $typeError")
+                                limitRatioInertiaMin = argDefault.toFloat()
+                                helloViewModel.onChangeIneBlobMin("0.1")
+                                helloViewModel.onIneBlobMinError(false)
+                            }
+                            11->{
+                                println("error type: $typeError")
+                                limitRatioInertiaMax = argDefault.toFloat()
+                                helloViewModel.onChangeIneBlobMax("1.0")
+                                helloViewModel.onIneBlobMaxError(false)
                             }
                         }
                     },

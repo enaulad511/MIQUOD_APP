@@ -1646,7 +1646,7 @@ fun blobDetectionImage(imgToProcesses: MutableList<MyBitMap>, thresholdValue: Do
         arrayListOf(arrayListOf(arrayListOf(MyClassPoint(0.0, 0.0)))) // type: List[List[Point]]
     // Multiple object detection----------------------------------------------------------
     // Filter by Area.
-    val areaBlob = arrayOf(limitAreMin, limitAreMax)
+    val areaBlob = arrayOf(limitAreaMin, limitAreaMax)
     val blobCounter = BlobDetector(
         threshold = arrayOf(thresholdBlobMin.toFloat(), thresholdBlobMax.toFloat()),
         flagArea = flagBlobArea, limitArea = areaBlob, flagCircularity = flagBlobCircularity,
