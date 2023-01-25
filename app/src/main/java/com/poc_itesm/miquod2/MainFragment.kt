@@ -56,19 +56,31 @@ var thresholdValue = 90.0
 var thresholdBlobMin = 120.0
 var thresholdBlobMax = 255.0
 var flagBlobArea = false
-var limitAreaMin = 25.0f
-var limitAreaMax = 875.0f
+var limitAreaMin = 1.0f
+var limitAreaMax = 100.0f
 var flagBlobCircularity = false
-var minCircularity = 0.1f
+var minCircularity = 0.05f
 var maxCircularity = 1.0f
 var flagBlobConvexity = false
 var limitConvMin = 0.01f
 var limitConvMax = 1.0f
 var flagBlobInertia = true
-var limitRatioInertiaMin = 0.1f
+var limitRatioInertiaMin = 0.01f
 var limitRatioInertiaMax = 1.0f
 var flagBlobColor = false
 var textErrorMain = "Error"
+var limitErodeX = 1.0
+var limitErodeY = 1.0
+var limitDilateX = 1.0
+var limitDilateY = 1.0
+var colorsSelected: MutableMap<String, Boolean> = mutableMapOf("Red" to false, "green" to false,
+    "Blue" to false, "Yellow" to false)
+var colorScaleR: MutableMap<String, Float> = mutableMapOf("Red" to 1f, "Green" to 0f,
+    "Blue" to 0f, "Yellow" to 1f)
+var colorScaleG: MutableMap<String, Float> = mutableMapOf("Red" to 0f, "Green" to 1f,
+    "Blue" to 0f, "Yellow" to 0.918f)
+var colorScaleB: MutableMap<String, Float> = mutableMapOf("Red" to 0f, "Green" to 0f,
+    "Blue" to 1f, "Yellow" to 0f)
 
 class MainFragment : Fragment() {
     private var navController: NavController? = null
@@ -263,9 +275,18 @@ class MainFragment : Fragment() {
     fun MyCalculationButton(){
         Button(onClick = {
             if (flagPathAcquired) {
-                mixingData()
-                helloViewModel.onResultsFinished(true)
-                resultsFlagShow = true
+                try {
+                    // some code
+                    mixingData()
+                    helloViewModel.onResultsFinished(true)
+                    resultsFlagShow = true
+                } catch (e: Exception) {
+                    // handler
+                    println("Error at trying to calculate")
+                    println(e)
+                    textErrorMain = "Error: Review the selected image or targets."
+                    helloViewModel.onError(true)
+                }
             }else{
                 println("Select and Image first")
                 textErrorMain = "Select and Image first"
@@ -334,65 +355,87 @@ class HelloViewModel : ViewModel() {
     val indTargetShow: LiveData<Int> = _targetNumberShow
     private val _indFlagThreshold = MutableLiveData(false)
     val stateThreshold: LiveData<Boolean> = _indFlagThreshold
-    private val _valThreshold = MutableLiveData("80")
+    private val _valThreshold = MutableLiveData(defaultValues[3])
     val stateThresholdValue: LiveData<String> = _valThreshold
+    private val _filterNumberShow = MutableLiveData(0)
+    val indFilterShow: LiveData<Int> = _filterNumberShow
     // Threshold blob variables
     private val _indFlagThresholdMin = MutableLiveData(false)
     val stateThresholdMin: LiveData<Boolean> = _indFlagThresholdMin
-    private val _valThresholdMin = MutableLiveData("120")
+    private val _valThresholdMin = MutableLiveData(defaultValues[4])
     val stateThresholdMinValue: LiveData<String> = _valThresholdMin
     private val _indFlagThresholdMax = MutableLiveData(false)
     val stateThresholdMax: LiveData<Boolean> = _indFlagThresholdMax
-    private val _valThresholdMax = MutableLiveData("255")
+    private val _valThresholdMax = MutableLiveData(defaultValues[5])
     val stateThresholdMaxValue: LiveData<String> = _valThresholdMax
     // Area blob variables
     private val _indFlagAreaBlob = MutableLiveData(false)
     val stateAreaBlob: LiveData<Boolean> = _indFlagAreaBlob
     private val _indFlagAreaBlobMin = MutableLiveData(false)
     val stateAreaBlobMin: LiveData<Boolean> = _indFlagAreaBlobMin
-    private val _valAreaBlobMin = MutableLiveData("25")
+    private val _valAreaBlobMin = MutableLiveData(defaultValues[2])
     val stateAreaBlobMinValue: LiveData<String> = _valAreaBlobMin
     private val _indFlagAreaBlobMax = MutableLiveData(false)
     val stateAreaBlobMax: LiveData<Boolean> = _indFlagAreaBlobMax
-    private val _valAreaBlobMax = MutableLiveData("875")
+    private val _valAreaBlobMax = MutableLiveData(defaultValues[4])
     val stateAreaBlobMaxValue: LiveData<String> = _valAreaBlobMax
     // Circularity blob variables
     private val _indFlagCirBlob = MutableLiveData(false)
     val stateCirBlob: LiveData<Boolean> = _indFlagCirBlob
     private val _indFlagCirBlobMin = MutableLiveData(false)
     val stateCirBlobMin: LiveData<Boolean> = _indFlagCirBlobMin
-    private val _valCirBlobMin = MutableLiveData("0.5")
+    private val _valCirBlobMin = MutableLiveData(defaultValues[1])
     val stateCirBlobMinValue: LiveData<String> = _valCirBlobMin
     private val _indFlagCirBlobMax = MutableLiveData(false)
     val stateCirBlobMax: LiveData<Boolean> = _indFlagCirBlobMax
-    private val _valCirBlobMax = MutableLiveData("1.0")
+    private val _valCirBlobMax = MutableLiveData(defaultValues[2])
     val stateCirBlobMaxValue: LiveData<String> = _valCirBlobMax
     // Convexity blob variables
     private val _indFlagConBlob = MutableLiveData(false)
     val stateConBlob: LiveData<Boolean> = _indFlagConBlob
     private val _indFlagConBlobMin = MutableLiveData(false)
     val stateConBlobMin: LiveData<Boolean> = _indFlagConBlobMin
-    private val _valConBlobMin = MutableLiveData("0.01")
+    private val _valConBlobMin = MutableLiveData(defaultValues[0])
     val stateConBlobMinValue: LiveData<String> = _valConBlobMin
     private val _indFlagConBlobMax = MutableLiveData(false)
     val stateConBlobMax: LiveData<Boolean> = _indFlagConBlobMax
-    private val _valConBlobMax = MutableLiveData("1.0")
+    private val _valConBlobMax = MutableLiveData(defaultValues[2])
     val stateConBlobMaxValue: LiveData<String> = _valConBlobMax
     // Ratio of inertia blob variables
     private val _indFlagIneBlob = MutableLiveData(false)
     val stateIneBlob: LiveData<Boolean> = _indFlagIneBlob
     private val _indFlagIneBlobMin = MutableLiveData(false)
     val stateIneBlobMin: LiveData<Boolean> = _indFlagIneBlobMin
-    private val _valIneBlobMin = MutableLiveData("0.1")
+    private val _valIneBlobMin = MutableLiveData(defaultValues[0])
     val stateIneBlobMinValue: LiveData<String> = _valIneBlobMin
     private val _indFlagIneBlobMax = MutableLiveData(false)
     val stateIneBlobMax: LiveData<Boolean> = _indFlagIneBlobMax
-    private val _valIneBlobMax = MutableLiveData("1.0")
+    private val _valIneBlobMax = MutableLiveData(defaultValues[2])
     val stateIneBlobMaxValue: LiveData<String> = _valIneBlobMax
     // Color flag blob variable
     private val _indFlagColorBlob = MutableLiveData(false)
     val stateColorBlob: LiveData<Boolean> = _indFlagColorBlob
-
+    // Erode and Dilate variables
+    private val _indFlagErodeX = MutableLiveData(false)
+    val stateErodeX: LiveData<Boolean> = _indFlagErodeX
+    private val _valErodeX = MutableLiveData(defaultValues[2])
+    val stateErodeXValue: LiveData<String> = _valErodeX
+    private val _indFlagErodeY = MutableLiveData(false)
+    val stateErodeY: LiveData<Boolean> = _indFlagErodeY
+    private val _valErodeY = MutableLiveData(defaultValues[2])
+    val stateErodeYValue: LiveData<String> = _valErodeY
+    private val _indFlagDilateX = MutableLiveData(false)
+    val stateDilateX: LiveData<Boolean> = _indFlagDilateX
+    private val _valDilateX = MutableLiveData(defaultValues[2])
+    val stateDilateXValue: LiveData<String> = _valDilateX
+    private val _indFlagDilateY = MutableLiveData(false)
+    val stateDilateY: LiveData<Boolean> = _indFlagDilateY
+    private val _valDilateY = MutableLiveData(defaultValues[2])
+    val stateDilateYValue: LiveData<String> = _valDilateY
+    private val _valColorCount = MutableLiveData(0)
+    val stateColorCountValue: LiveData<Int> = _valColorCount
+    private val _indFlagColorError = MutableLiveData(false)
+    val stateColorValueError: LiveData<Boolean> = _indFlagColorError
     // onNameChange is an event we're defining that the UI can invoke
     // (events flow up from UI)
     fun onResultsFinished(newFlagRes: Boolean){
@@ -536,6 +579,49 @@ class HelloViewModel : ViewModel() {
         _indFlagColorBlob.value = newFlag
     }
 
+    fun onChangeErodeX(newValue: String){
+        _valErodeX.value = newValue
+    }
+
+    fun onErodeXError (newFlag: Boolean){
+        _indFlagErodeX.value = newFlag
+    }
+
+    fun onChangeErodeY(newValue: String){
+        _valErodeY.value = newValue
+    }
+
+    fun onErodeYError (newFlag: Boolean){
+        _indFlagErodeY.value = newFlag
+    }
+
+    fun onChangeDilateX(newValue: String){
+        _valDilateX.value = newValue
+    }
+
+    fun onDilateXError (newFlag: Boolean){
+        _indFlagDilateX.value = newFlag
+    }
+
+    fun onChangeDilateY(newValue: String){
+        _valDilateY.value = newValue
+    }
+
+    fun onDilateYError (newFlag: Boolean){
+        _indFlagDilateY.value = newFlag
+    }
+
+    fun onColorCount (newValue: Int){
+        _valColorCount.value = newValue
+    }
+
+    fun onChangeValueColorError(newValue: Boolean) {
+        _indFlagColorError.value = newValue
+    }
+
+    fun onChangeValueColorScaleB(newValue: String){
+        _valDilateY.value = newValue
+    }
 }
 
 

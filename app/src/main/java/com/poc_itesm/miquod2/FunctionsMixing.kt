@@ -1670,13 +1670,13 @@ fun blobDetectionImage(imgToProcesses: MutableList<MyBitMap>, thresholdValue: Do
             // Grayscale filter
             Imgproc.cvtColor(filteredImg, filteredImg, Imgproc.COLOR_BGR2GRAY)
             // ApplyThreshold
-            var tam = Size(4.0, 4.0)
+            var tam = Size(limitErodeX, limitErodeY)
             Imgproc.erode(
                 filteredImg,
                 filteredImg,
                 Imgproc.getStructuringElement(Imgproc.MORPH_RECT, tam)
             )
-            tam = Size(3.0, 3.0)
+            tam = Size(limitDilateX, limitDilateY)
             Imgproc.dilate(
                 filteredImg,
                 filteredImg,
@@ -1735,8 +1735,6 @@ class Coordinate(var xin: Double, var yin:Double){
     }
 }
 
-/*class Transect(var targetArea: Double, var rect: MyClassRectangle, var meanSpacingOfPart: Double) {
-}*/
 
 class RefImg(var imageIndex: Int, var concentration: Double){
 }
@@ -1862,4 +1860,26 @@ class BlobDetector (var threshold: Array<Float> = arrayOf(120.0f, 255.0f),
         return aux
     }
 }
+// endregion
+
+// region Multiple inlet functions
+fun FilterColorImage(color: String): Int{
+    var i = 0
+    when(color){
+        "Red"-> {
+            i = 1
+        }
+        "Blue"-> {
+            i = 2
+        }
+        "Black"-> {
+            i = 3
+        }
+        "Yellow"-> {
+            i = 4
+        }
+    }
+    return i
+}
+
 // endregion

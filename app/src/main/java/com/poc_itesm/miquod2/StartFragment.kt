@@ -22,6 +22,12 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.navigation.NavController
 import androidx.navigation.Navigation
+val defaultValues = listOf( "0.01", "0.05", "1.0", "80.0", "120.0", "255.0")
+val defaultValuesColors = mapOf(
+    "Red" to mapOf("R" to 1f, "G" to 0f, "B" to 0f),
+    "Green" to mapOf("R" to 0f, "G" to 1f, "B" to 0f),
+    "Blue" to mapOf("R" to 0f, "G" to 0f, "B" to 1f),
+    "Yellow" to mapOf("R" to 1f, "G" to 0.918f, "B" to 0f))
 
 class StartFragment : Fragment() {
     private var navController: NavController? = null
