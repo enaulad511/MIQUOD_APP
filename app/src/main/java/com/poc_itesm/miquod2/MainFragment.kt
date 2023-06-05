@@ -39,17 +39,19 @@ import androidx.navigation.Navigation
 import org.opencv.android.OpenCVLoader
 import org.opencv.imgcodecs.Imgcodecs
 
+var arImages = 0.5
 var pathImg: String = " "
 var flagPathAcquired: Boolean = false
 var selectionCalculation: String = "Concentration"
 var r1 = MyClassRectangle(2.0, 144.0, 295.0, 295.0)
 var helloViewModel: HelloViewModel = HelloViewModel()
-lateinit var parametersResult: MutableList<MutableMap<String, String>>
+lateinit var parametersResult: MutableMap<String, MutableList<MutableMap<String, String>>>
 var targetsRect: MutableMap<String, Float> = mutableMapOf("p0x" to 0f, "p0y" to 0f,
     "p1x" to 0f, "p1y" to 0f, "p2x" to 0f, "p2y" to 0f, "p3x" to 0f, "p3y" to 0f)
 val storeTargetAreas: MutableList<MutableList<MyClassRectangle>> =
     arrayListOf(arrayListOf(r1))  //[#of picture][#of target area]=>rectangle dimensions
 lateinit var storeParticlePositions: MutableList<MutableList<MutableList<MyClassPoint>>>
+lateinit var strParPosColors: MutableMap<String, MutableList<MutableList<MutableList<MyClassPoint>>>>
 var mainFlagShow = true
 var resultsFlagShow = false
 var thresholdValue = 90.0
@@ -81,6 +83,7 @@ var colorScaleG: MutableMap<String, Float> = mutableMapOf("Red" to 0f, "Green" t
     "Blue" to 0f, "Yellow" to 0.918f)
 var colorScaleB: MutableMap<String, Float> = mutableMapOf("Red" to 0f, "Green" to 0f,
     "Blue" to 1f, "Yellow" to 0f)
+var colorSelectedCount = 0
 
 class MainFragment : Fragment() {
     private var navController: NavController? = null
@@ -91,7 +94,7 @@ class MainFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         // Inflate the layout for this fragment
-        parametersResult = arrayListOf(mutableMapOf(Pair("Mixing Index", 0.0.toString())))
+        parametersResult = mutableMapOf("no" to arrayListOf(mutableMapOf(Pair("Mixing Index", 0.0.toString()))))
         resultsFlagShow = false
         mainFlagShow = true
         return ComposeView(requireContext()).apply {
@@ -202,9 +205,15 @@ class MainFragment : Fragment() {
         if (imageUriState.value != null) {
             println("Image selected")
             println(pathImg)
+            val displayMetrics = resources.displayMetrics
+            arImages = displayMetrics.widthPixels.toDouble()/displayMetrics.heightPixels.toDouble()
             val bitmap = MediaStore.Images.Media.getBitmap(
                 requireContext().contentResolver, imageUriState.value!!)
-            Image(bitmap = bitmap.asImageBitmap(), contentDescription = "Image selected")
+            Image(bitmap = bitmap.asImageBitmap(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.3f),
+                contentDescription = "Image selected")
         }else{
 
             Image(
@@ -304,15 +313,14 @@ class MainFragment : Fragment() {
             helloViewModel.onResultsFinished(false)
         }
         DisplayResultData(
-            parameters = parametersResult,
             flag = flagResults)
     }
 
     @Composable
-    fun DisplayResultData(parameters: List<Map<String, String>>, flag: Boolean){
+    fun DisplayResultData( flag: Boolean){
         if (flag){
             val bundle = bundleOf(
-                "data" to Results(parameters),
+                "data" to Results(parametersResult),
                 "dataUri" to UriImg(imageUriState.value!!))
             Button(onClick = {
                 navController!!.navigate(R.id.action_mainFragment_to_resultsFragment,
@@ -353,6 +361,8 @@ class HelloViewModel : ViewModel() {
     val errorFlag: LiveData<Boolean> = _errorFlag
     private val _targetNumberShow = MutableLiveData(0)
     val indTargetShow: LiveData<Int> = _targetNumberShow
+    private val _colorShow = MutableLiveData("no")
+    val colorShow: LiveData<String> = _colorShow
     private val _indFlagThreshold = MutableLiveData(false)
     val stateThreshold: LiveData<Boolean> = _indFlagThreshold
     private val _valThreshold = MutableLiveData(defaultValues[3])
@@ -469,6 +479,10 @@ class HelloViewModel : ViewModel() {
 
     fun onSelectedTargetShow(newTarget: Int){
         _targetNumberShow.value = newTarget
+    }
+
+    fun onSelectedColorShow(newColor: String){
+        _colorShow.value = newColor
     }
 
     fun onChangeThreshold(newValue: String){
@@ -703,17 +717,35 @@ class URIPathHelper {
 
 fun mixingData(){
     val im = Imgcodecs.imread(pathImg)
-    for ((imgIndex,img) in storeTargetAreas.withIndex()){
-        for ((tgtIndex, tgt) in storeTargetAreas[imgIndex].withIndex()){
-            if (tgtIndex>0){
-                parametersResult.add(tgtIndex,
-                    mutableMapOf(Pair("Mixing Index", 0.0.toString())))
-            }else{
-                parametersResult[tgtIndex] =
-                    mutableMapOf(Pair("Mixing Index", 0.0.toString()))
+    if(colorSelectedCount>0){
+        for (color in colorsSelected){
+            if (color.value){
+                parametersResult[color.key] = arrayListOf(mutableMapOf(
+                    Pair("Mixing Index", 0.0.toString())))
+                for ((imgIndex,img) in storeTargetAreas.withIndex()){
+                    for ((tgtIndex, tgt) in storeTargetAreas[imgIndex].withIndex()){
+                        if (tgtIndex>0){
+                            parametersResult[color.key]!!.add(tgtIndex,
+                                mutableMapOf(Pair("Mixing Index", 0.0.toString())))
+                        }
+                    }
+                }
+            }
+        }
+    } else{
+        for ((imgIndex,img) in storeTargetAreas.withIndex()){
+            for ((tgtIndex, tgt) in storeTargetAreas[imgIndex].withIndex()){
+                if (tgtIndex>0){
+                    parametersResult["no"]!!.add(tgtIndex,
+                        mutableMapOf(Pair("Mixing Index", 0.0.toString())))
+                }else{
+                    parametersResult["no"]!![tgtIndex] =
+                        mutableMapOf(Pair("Mixing Index", 0.0.toString()))
+                }
             }
         }
     }
+
     val numberOfTargets = storeTargetAreas[0].size
     //println("the width is ${data}")
     val imgToProcesses: MutableList<MyBitMap> = arrayListOf(MyBitMap(im, 2))
@@ -734,53 +766,90 @@ fun mixingData(){
         arrayListOf(arrayListOf(0.0, 0.0)), arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture][#of target area]=> Horizontal Variogram
     val verticalVarDiagrams: MutableList<MutableList<MutableList<Double>>> = arrayListOf(
         arrayListOf(arrayListOf(0.0, 0.0)), arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture][#of target area]=> Vertical Variogram
-    /*var meanLengthScales: MutableList<MutableList<Coordinate>> = arrayListOf(arrayListOf(
-        Coordinate(0.0, 0.0)
-    ), arrayListOf(Coordinate(0.0,0.0)))     // [#of picture,#of target area].X=> Horizontal mean length scale; Y vert
-    var exposureIndexes: MutableList<MutableList<Double>> = arrayListOf(arrayListOf(0.0, 0.0),
-        arrayListOf(0.0, 0.0))  // [#of picture][#of target area]=> Exposure*/
-//    val thresholdValue = 90.0
     if (!OpenCVLoader.initDebug()){
         println("An error occurred  ")
     }
-    val aux: BlobPack = blobDetectionImage(imgToProcesses, thresholdValue,storeTargetAreas)
-    storeParticlePositions = aux.storePartPos
-    val storeBlobRectangles = aux.storeBlobRectangles
+    strParPosColors = mutableMapOf("no" to arrayListOf(arrayListOf(arrayListOf(MyClassPoint(0.0, 0.0)))))
+    if (colorSelectedCount>0){
+        println("Colors selection for particles")
+        for (color in colorsSelected) {
+            if (color.value){
+                println("Particles of ${color.key}")
+                val label = color.key
+                val aux: BlobPackColors = blobDetectionImageForColors(
+                    imgToProcesses, thresholdValue,storeTargetAreas, color.key)
+                strParPosColors[color.key] = aux.storePartPos[color.key]!!
+                val storeBlobRectangles = aux.storeBlobRectangles
+                // Calculations after particle detection
+                for ((i,itemPoints) in strParPosColors[label]!![0].withIndex()){
+                    println("particles detected $i: ${itemPoints.size}")
+                    parametersResult[label]!![i]["ParticlesDetected"] = itemPoints.size.toString()
+                }
+                val aux1: StrPack = initiateMaxStrThickness(imgToProcesses, strParPosColors, storeTargetAreas, label)
+                val meanSpacingParticles = aux1.meanPartSpacing
+                val definedTransects = aux1.definedTransects
+                val maxStriationThick = aux1.maxStrThickness
+                for ((i,item) in maxStriationThick[0].withIndex()){
+                    parametersResult[label]!![i]["Max Striation Thickness"] = "%.4f".format(item)
+                }
+                println("Max striation calculated")
+                println(maxStriationThick)
+                println("defined transects calculated")
+                println(definedTransects)
+                println("mean spacing particles calculated")
+                println(meanSpacingParticles)
+                val storeConParticleData: MutableList<MutableList<List<List<Double>>>> = arrayListOf(arrayListOf(
+                    arrayListOf(arrayListOf(0.0))))  // [#of picture][#of target area]=>Particle concentration array
+                val storeMaxStrThickness:MutableList<MutableList<Int>> = arrayListOf(arrayListOf(0, 0))// type: List[List[int]] # [#picture][#targetarea]=>Maximum Striation Thickness
+                val pnnDistribution: MutableList<MutableList<MutableList<Double>>> = arrayListOf(arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture,#of target area]=>PNN Distribution
+                val scaleSegregationIndexes: ArrayList<ArrayList<Double>> = arrayListOf(arrayListOf(0.0, 0.0))  // [#of picture,#of target area]=> {σf_pp, I_dis, Xg}
+                val dataMixing = FunctionsMixing(imgToProcesses, storeTargetAreas, storeConcentrationData,
+                    imagesWithReferences, loadedImageInfo, darkCheckbox, intensityMeasures,
+                    horizontalVarDiagrams, verticalVarDiagrams, strParPosColors, maxStriationThick,
+                    storeConParticleData, pnnDistribution, meanSpacingParticles, definedTransects, parametersResult, label)
+                when (selectionCalculation){
+                    "Concentration"-> dataMixing.mixingDimConcentrationData()
+                    "Particle"-> dataMixing.mixingDimParticleData()
+                }
+            }
+        }
+    }else{
+        val aux: BlobPack = blobDetectionImage(imgToProcesses, thresholdValue,storeTargetAreas)
+        strParPosColors["no"] = aux.storePartPos
+        val storeBlobRectangles = aux.storeBlobRectangles
+        // Calculations after particle detection
+        for ((i,itemPoints) in strParPosColors["no"]!![0].withIndex()){
+            println("particles detected $i: ${itemPoints.size}")
+            parametersResult["no"]!![i]["ParticlesDetected"] = itemPoints.size.toString()
+        }
+        val aux1: StrPack = initiateMaxStrThickness(imgToProcesses, strParPosColors, storeTargetAreas, "no")
+        val meanSpacingParticles = aux1.meanPartSpacing
+        val definedTransects = aux1.definedTransects
+        val maxStriationThick = aux1.maxStrThickness
+        for ((i,item) in maxStriationThick[0].withIndex()){
+            parametersResult["no"]!![i]["Max Striation Thickness"] = "%.4f".format(item)
+        }
+        println("Max striation calculated")
+        println(maxStriationThick)
+        println("defined transects calculated")
+        println(definedTransects)
+        println("mean spacing particles calculated")
+        println(meanSpacingParticles)
+        val storeConParticleData: MutableList<MutableList<List<List<Double>>>> = arrayListOf(arrayListOf(
+            arrayListOf(arrayListOf(0.0))))  // [#of picture][#of target area]=>Particle concentration array
+        val storeMaxStrThickness:MutableList<MutableList<Int>> = arrayListOf(arrayListOf(0, 0))// type: List[List[int]] # [#picture][#targetarea]=>Maximum Striation Thickness
+        val pnnDistribution: MutableList<MutableList<MutableList<Double>>> = arrayListOf(arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture,#of target area]=>PNN Distribution
+        val scaleSegregationIndexes: ArrayList<ArrayList<Double>> = arrayListOf(arrayListOf(0.0, 0.0))  // [#of picture,#of target area]=> {σf_pp, I_dis, Xg}
+        val dataMixing = FunctionsMixing(imgToProcesses, storeTargetAreas, storeConcentrationData,
+            imagesWithReferences, loadedImageInfo, darkCheckbox, intensityMeasures,
+            horizontalVarDiagrams, verticalVarDiagrams, strParPosColors, maxStriationThick,
+            storeConParticleData, pnnDistribution, meanSpacingParticles, definedTransects, parametersResult, "no")
+        when (selectionCalculation){
+            "Concentration"-> dataMixing.mixingDimConcentrationData()
+            "Particle"-> dataMixing.mixingDimParticleData()
+        }
+    }
 
-    for ((i,itemPoints) in storeParticlePositions[0].withIndex()){
-        println("particles detected $i: ${itemPoints.size}")
-        parametersResult[i]["ParticlesDetected"] = itemPoints.size.toString()
-    }
-    /*var maxStrTargetSel = false
-    var maxStrTransSel = false
-    var meanSpacing = 0  // Mean spacing between particles in a target area
-    var targetNum = 0  // Target area to define transect
-    var transRect = MyClassRectangle(0.0, 0.0, 1.0, 1.0)*/
-    val aux1: StrPack = initiateMaxStrThickness(imgToProcesses, storeParticlePositions, storeTargetAreas)
-    val meanSpacingParticles = aux1.meanPartSpacing
-    val definedTransects = aux1.definedTransects
-    val maxStriationThick = aux1.maxStrThickness
-    for ((i,item) in maxStriationThick[0].withIndex()){
-        parametersResult[i]["Max Striation Thickness"] = "%.4f".format(item)
-    }
-    println("Max striation calculated")
-    println(maxStriationThick)
-    println("defined transects calculated")
-    println(definedTransects)
-    println("mean spacing particles calculated")
-    println(meanSpacingParticles)
-    val storeConParticleData: MutableList<MutableList<List<List<Double>>>> = arrayListOf(arrayListOf(
-        arrayListOf(arrayListOf(0.0))))  // [#of picture][#of target area]=>Particle concentration array
-    val storeMaxStrThickness:MutableList<MutableList<Int>> = arrayListOf(arrayListOf(0, 0))// type: List[List[int]] # [#picture][#targetarea]=>Maximum Striation Thickness
-    val pnnDistribution: MutableList<MutableList<MutableList<Double>>> = arrayListOf(arrayListOf(arrayListOf(0.0, 0.0)))  // [#of picture,#of target area]=>PNN Distribution
-    val scaleSegregationIndexes: ArrayList<ArrayList<Double>> = arrayListOf(arrayListOf(0.0, 0.0))  // [#of picture,#of target area]=> {σf_pp, I_dis, Xg}
-    val dataMixing = FunctionsMixing(imgToProcesses, storeTargetAreas, storeConcentrationData,
-        imagesWithReferences, loadedImageInfo, darkCheckbox, intensityMeasures,
-        horizontalVarDiagrams, verticalVarDiagrams, storeParticlePositions, maxStriationThick,
-        storeConParticleData, pnnDistribution, meanSpacingParticles, definedTransects, parametersResult)
-    when (selectionCalculation){
-        "Concentration"-> dataMixing.mixingDimConcentrationData()
-        "Particle"-> dataMixing.mixingDimParticleData()
-    }
+
     println("hello world fin")
 }

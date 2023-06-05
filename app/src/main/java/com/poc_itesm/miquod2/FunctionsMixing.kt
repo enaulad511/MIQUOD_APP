@@ -1,9 +1,8 @@
 package com.poc_itesm.miquod2
 
-import org.opencv.core.KeyPoint
-import org.opencv.core.Mat
-import org.opencv.core.MatOfKeyPoint
-import org.opencv.core.Size
+import org.opencv.core.*
+import org.opencv.core.Core.bitwise_and
+import org.opencv.core.Core.inRange
 import org.opencv.features2d.SimpleBlobDetector
 import org.opencv.features2d.SimpleBlobDetector_Params
 import org.opencv.imgproc.Imgproc
@@ -12,7 +11,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
 
-class FunctionsMixing (
+// var imgs_filtered: MutableList<Mat> = mutableListOf(Mat(10, 10, CvType.CV_8UC3, Scalar(0.0, 0.0, 0.0)))
+class FunctionsMixing(
     private var imgToProcesses: MutableList<MyBitMap>,
     private var storeTargetAreas: MutableList<MutableList<MyClassRectangle>>,
     private var storeConcentrationData: MutableList<MutableList<MutableList<MutableList<Double>>>>,
@@ -22,13 +22,15 @@ class FunctionsMixing (
     private var intensityMeasures: MutableList<MutableList<MutableList<Double>>>,
     private var horVarDiagrams: MutableList<MutableList<MutableList<Double>>>,
     private var verVarDiagrams: MutableList<MutableList<MutableList<Double>>>,
-    private var storePartPosition: MutableList<MutableList<MutableList<MyClassPoint>>>,
+    private var storePartPositionFun: MutableMap<String, MutableList<MutableList<MutableList<MyClassPoint>>>>,
     private var maxStriationThick: MutableList<MutableList<Double>>,
     private var storeConParticleData: MutableList<MutableList<List<List<Double>>>>,
     private var pnnDistribution: MutableList<MutableList<MutableList<Double>>>,
     var MeanSpacingParticles: MutableList<MutableList<Double>>,
     var definedTransects: MutableList<MutableList<MyClassRectangle>>,
-    var parametersResult: List<MutableMap<String, String>>){
+    var parametersResultFun: MutableMap<String, MutableList<MutableMap<String, String>>>,
+    private val colorResult: String = "no"
+){
 
     fun mixingDimParticleData() {
         getConcentrationFromParticles()
@@ -43,7 +45,7 @@ class FunctionsMixing (
         println("Max str thickness")
         println(storeMaxStrThick)
         for ((i, item) in storeMaxStrThick[0].withIndex()){
-            parametersResult[i]["Max Striation Thickness"] = "%.4f".format(item)
+            parametersResult[colorResult]!![i]["Max Striation Thickness"] = "%.4f".format(item)
         }
         pnnMethodDistribution()
         println("PNN distribution")
@@ -52,9 +54,9 @@ class FunctionsMixing (
         println(sclSegregationInd)
 //        [Filtered point-particle deviation, Index of dispersion, Spatial resolution]
         for ((i, item) in sclSegregationInd.withIndex()){
-            parametersResult[i]["Filtered point-particle deviation"]="%.4f".format(item[0])
-            parametersResult[i]["Index of dispersion"]="%.4f".format(item[1])
-            parametersResult[i]["Spatial resolution"]="%.4f".format(item[2])
+            parametersResult[colorResult]!![i]["Filtered point-particle deviation"]="%.4f".format(item[0])
+            parametersResult[colorResult]!![i]["Index of dispersion"]="%.4f".format(item[1])
+            parametersResult[colorResult]!![i]["Spatial resolution"]="%.4f".format(item[2])
         }
     }
     fun mixingDimConcentrationData() {
@@ -85,7 +87,7 @@ class FunctionsMixing (
         println("exposure_indexes")
         println(exposureIndexes)
         for ((i, item) in exposureIndexes.withIndex()){
-            parametersResult[i]["Exposure Indexes"] = "%.4f".format(item)
+            parametersResult[colorResult]!![i]["Exposure Indexes"] = "%.4f".format(item)
         }
         // Evaluate is there are negative Mixing Index
         var needForInlets = false
@@ -109,13 +111,13 @@ class FunctionsMixing (
         ∙ Other Target factors = [...,cm, c_max, c_min, n]
         [..., Mean Concentration, Max. Con. Value found, Min. Con. Value found, Number of measured points]*/
         for ((i, item) in intensityMeasures[0].withIndex()){
-            parametersResult[i]["Stn. Dev."]="%.4f".format(item[0])
-            parametersResult[i]["Cof. of Variance"]="%.4f".format(item[1])
-            parametersResult[i]["Mixing Index"]="%.4f".format(item[2])
-            parametersResult[i]["Mean Concentration"]="%.4f".format(item[3])
-            parametersResult[i]["Max Con. Value"]="%.4f".format(item[4])
-            parametersResult[i]["Min Con. Value"]="%.4f".format(item[5])
-            parametersResult[i]["Number of Points"]="%.4f".format(item[6])
+            parametersResult[colorResult]!![i]["Stn. Dev."]="%.4f".format(item[0])
+            parametersResult[colorResult]!![i]["Cof. of Variance"]="%.4f".format(item[1])
+            parametersResult[colorResult]!![i]["Mixing Index"]="%.4f".format(item[2])
+            parametersResult[colorResult]!![i]["Mean Concentration"]="%.4f".format(item[3])
+            parametersResult[colorResult]!![i]["Max Con. Value"]="%.4f".format(item[4])
+            parametersResult[colorResult]!![i]["Min Con. Value"]="%.4f".format(item[5])
+            parametersResult[colorResult]!![i]["Number of Points"]="%.4f".format(item[6])
         }
     }
     private fun saveDataIntensityParticle(){
@@ -126,14 +128,14 @@ class FunctionsMixing (
           [..., Mean Concentration, Max. Con. Value found, Min. Con. Value found, Number of measured points,
            Number of particles ]*/
         for ((i, item) in intensityMeasures[0].withIndex()){
-            parametersResult[i]["Stn. Dev."]="%.4f".format(item[0])
-            parametersResult[i]["Cof. of Variance"]="%.4f".format(item[1])
-            parametersResult[i]["Mixing Index"]="%.4f".format(item[2])
-            parametersResult[i]["Mean Concentration"]="%.4f".format(item[3])
-            parametersResult[i]["Max Con. Value"]="%.4f".format(item[4])
-            parametersResult[i]["Min Con. Value"]="%.4f".format(item[5])
-            parametersResult[i]["Number of Points"]="%.4f".format(item[6])
-            parametersResult[i]["Number of Particles"]="%.4f".format(item[7])
+            parametersResult[colorResult]!![i]["Stn. Dev."]="%.4f".format(item[0])
+            parametersResult[colorResult]!![i]["Cof. of Variance"]="%.4f".format(item[1])
+            parametersResult[colorResult]!![i]["Mixing Index"]="%.4f".format(item[2])
+            parametersResult[colorResult]!![i]["Mean Concentration"]="%.4f".format(item[3])
+            parametersResult[colorResult]!![i]["Max Con. Value"]="%.4f".format(item[4])
+            parametersResult[colorResult]!![i]["Min Con. Value"]="%.4f".format(item[5])
+            parametersResult[colorResult]!![i]["Number of Points"]="%.4f".format(item[6])
+            parametersResult[colorResult]!![i]["Number of Particles"]="%.4f".format(item[7])
         }
     }
 
@@ -172,7 +174,7 @@ class FunctionsMixing (
 //            intensity_measures.add([[]])
             for ((j, item) in List1.withIndex()) {
                 // Get number of particles and target area
-                numOfParticles = this.storePartPosition[i][j].size
+                numOfParticles = this.storePartPositionFun[colorResult]!![i][j].size
                 tgtArea = this.storeTargetAreas[i][j].width * this.storeTargetAreas[i][j].height
                 // Get mean and standard deviation of the previous matrix--------------------
                 if (item.isNotEmpty()){
@@ -249,13 +251,13 @@ class FunctionsMixing (
 //            pnn_distribution[i].add([])
             for((j, item) in List1.withIndex()) {
 //            // define ideal particle position points in an Hexagonal grid
-                numOfPart = storePartPosition[i][j].size
+                numOfPart = storePartPositionFun[colorResult]!![i][j].size
                 hexagonalGrid = idealParticlePosition(item, numOfPart)
                 xi = Array(hexagonalGrid.size) { _ -> 0.0 }
                 for ((k, point) in hexagonalGrid.withIndex()) {
                     s = item.width.pow(2.0) + item.height.pow(2.0)
                     xi[k] = s.pow(0.5)
-                    for (point_eva in this.storePartPosition[i][j]){
+                    for (point_eva in this.storePartPositionFun[colorResult]!![i][j]){
                         s = (point.x - point_eva.x).pow(2.0) + (point.y - point_eva.y).pow(2.0)
                         val dist = s.pow(0.5)
                         if (dist < xi[k]) {
@@ -294,7 +296,7 @@ class FunctionsMixing (
         for ((i, List1) in this.storeTargetAreas.withIndex()) {
 //            scl_segregation_ind.add([])
             for ((j, item) in List1.withIndex()) {
-                val k = (storePartPosition[i][j].size.toDouble().pow(0.5)).toInt()
+                val k = (storePartPositionFun[colorResult]!![i][j].size.toDouble().pow(0.5)).toInt()
                 // Hexagonal Grid dimensions
                 val dx = item.width / (k * 1.0)
                 val dy = item.height / (k * 1.0)
@@ -753,7 +755,7 @@ class FunctionsMixing (
                             xStart = xComp + (m - 1) * mst - 1
                             xLimit = xComp + m * mst - 1
                             nn = 0
-                            for (part in this.storePartPosition[i][j]) {
+                            for (part in this.storePartPositionFun[colorResult]!![i][j]) {
                                 x = part.x
                                 y = part.y
                                 if (x in xStart..xLimit - 1 && y in yStart..yLimit - 1) {
@@ -1484,15 +1486,18 @@ class FunctionsMixing (
 
 }
 // region Auxiliar initialize functions
-fun  calculateMeanSpacing(imgInd: Int, trgInd: Int, imgToProcesses: MutableList<MyBitMap>,
-                          storePartPos: MutableList<MutableList<MutableList<MyClassPoint>>>) : Double{
+fun  calculateMeanSpacing(
+    imgInd: Int, trgInd: Int, imgToProcesses: MutableList<MyBitMap>,
+    storePartPos: MutableMap<String, MutableList<MutableList<MutableList<MyClassPoint>>>>,
+    colorLabel: String
+) : Double{
     var meanSpa = 0.0
     var dist: Int
-    for (point in storePartPos[imgInd][trgInd]){
+    for (point in storePartPos[colorLabel]!![imgInd][trgInd]){
         var s = imgToProcesses[imgInd].width.toDouble().pow(2.0) +
                 imgToProcesses[imgInd].height.toDouble().pow(2.0)
         var meanS = (s.pow(0.5)).toInt()
-        for (point_evl in storePartPos[imgInd][trgInd]) {
+        for (point_evl in storePartPos[colorLabel]!![imgInd][trgInd]) {
             if (point != point_evl) {
                 s = (point.x - point_evl.x).pow(2.0) + (point.y - point_evl.y).pow(2.0)
                 dist = (s.pow(0.5)).toInt()
@@ -1504,16 +1509,19 @@ fun  calculateMeanSpacing(imgInd: Int, trgInd: Int, imgToProcesses: MutableList<
         meanSpa += meanS
 
     }
-    meanSpa = (meanSpa / storePartPos[imgInd][trgInd].size)
+    meanSpa = (meanSpa / storePartPos[colorLabel]!![imgInd][trgInd].size)
     return meanSpa * 2
 }
 
 
 
-fun calculateMaxStrThickness(img_ind: Int, trg_ind: Int, mSpacingParticles: Double,
-                             store_part_pos: MutableList<MutableList<MutableList<MyClassPoint>>>,
-                             definedTransects: MutableList<MutableList<MyClassRectangle>>,
-                             store_target_areas: MutableList<MutableList<MyClassRectangle>> ): Double {
+fun calculateMaxStrThickness(
+    img_ind: Int, trg_ind: Int, mSpacingParticles: Double,
+    store_part_pos: MutableMap<String, MutableList<MutableList<MutableList<MyClassPoint>>>>,
+    definedTransects: MutableList<MutableList<MyClassRectangle>>,
+    store_target_areas: MutableList<MutableList<MyClassRectangle>>,
+    colorLabel: String
+): Double {
     var horizontal = true
     //    // Evaluate if is horizontal or Vertical
     if (definedTransects[img_ind][trg_ind].height == store_target_areas[img_ind][trg_ind].height) {
@@ -1523,7 +1531,7 @@ fun calculateMaxStrThickness(img_ind: Int, trg_ind: Int, mSpacingParticles: Doub
     var indTgt = 0
     var j = 0
     var mst = 0.0
-    for (item in store_part_pos[img_ind][trg_ind]){
+    for (item in store_part_pos[colorLabel]!![img_ind][trg_ind]){
         val x1 = definedTransects[img_ind][trg_ind].x   // corrected x in exchange of y same for height and width
         val x2 = x1 + definedTransects[img_ind][trg_ind].width - 1
         val y1 = definedTransects[img_ind][trg_ind].y
@@ -1563,9 +1571,12 @@ fun calculateMaxStrThickness(img_ind: Int, trg_ind: Int, mSpacingParticles: Doub
     return mst
 }
 
-fun initiateMaxStrThickness(imgToProcesses: MutableList<MyBitMap>,
-                            storePartPos: MutableList<MutableList<MutableList<MyClassPoint>>>,
-                            storeTrgAreas: MutableList<MutableList<MyClassRectangle>>) : StrPack {
+fun initiateMaxStrThickness(
+    imgToProcesses: MutableList<MyBitMap>,
+    storePartPos: MutableMap<String, MutableList<MutableList<MutableList<MyClassPoint>>>>,
+    storeTrgAreas: MutableList<MutableList<MyClassRectangle>>,
+    colorLabel: String
+) : StrPack {
     val definedTransects: MutableList<MutableList<MyClassRectangle>> =
         arrayListOf(arrayListOf(MyClassRectangle(0.0, 0.0,1.0, 1.0)))
     val meanPartSpacing: MutableList<MutableList<Double>> = arrayListOf(arrayListOf(0.0))
@@ -1584,7 +1595,7 @@ fun initiateMaxStrThickness(imgToProcesses: MutableList<MyBitMap>,
     for (imgInd in 0 until imgToProcesses.size) {
         tgtInd = 0
         while (tgtInd < storeTrgAreas[imgInd].size) {
-            meanS = calculateMeanSpacing(imgInd, tgtInd, imgToProcesses, storePartPos)
+            meanS = calculateMeanSpacing(imgInd, tgtInd, imgToProcesses, storePartPos, colorLabel)
             if (tgtInd>0){
                 meanPartSpacing[imgInd].add(tgtInd, meanS)
             }else{
@@ -1620,7 +1631,7 @@ fun initiateMaxStrThickness(imgToProcesses: MutableList<MyBitMap>,
                     definedTransects[imgInd][tgtInd] = rectT
                 }
                 mstEvl = calculateMaxStrThickness(imgInd, tgtInd, meanS, storePartPos,
-                    definedTransects, storeTrgAreas )
+                    definedTransects, storeTrgAreas, colorLabel )
 
                 if ( mstEvl > mst) {
                     mst = mstEvl
@@ -1637,6 +1648,154 @@ fun initiateMaxStrThickness(imgToProcesses: MutableList<MyBitMap>,
     }
     return StrPack(meanPartSpacing, definedTransects, maxStrThickness)
 }
+
+
+fun calculateHSVThreshold(R: Float, G: Float, B: Float): List<Scalar> {
+    val bgr = Mat(1, 1, CvType.CV_8UC3, Scalar(B.toDouble(), G.toDouble(), R.toDouble()))
+    var hsv = Mat(1, 1, CvType.CV_8UC3, Scalar(B.toDouble(), G.toDouble(), R.toDouble()))
+    var limDown = 0.0
+    var limUp = 255.0
+    println("calculo hsv ${bgr.get(0,0)[0]},${bgr.get(0,0)[1]},${bgr.get(0,0)[2]}")
+    Imgproc.cvtColor(bgr, hsv, Imgproc.COLOR_BGR2HSV)
+    println("of ${hsv.get(0,0)[0]}, ${hsv.get(0,0)[1]}, ${hsv.get(0,0)[2]}....R$R G$G B$B")
+    when (hsv.get(0,0)[0]){
+        0.0 -> {
+            val limDown = hsv.get(0,0)[0]
+            val limUp = hsv.get(0,0)[0]+10.0
+        }
+        255.0 -> {
+            val limDown = hsv.get(0,0)[0]-10.0
+            val limUp = hsv.get(0,0)[0]
+        }
+        else -> {
+            val limDown = hsv.get(0,0)[0]-10.0
+            val limUp = hsv.get(0,0)[0]+10.0
+        }
+    }
+    if(hsv.get(0,0)[0]<=0.0){
+        limDown = hsv.get(0,0)[0]
+        limUp = hsv.get(0,0)[0]+10.0
+    }else if(hsv.get(0,0)[0]>=255.0){
+        limDown = hsv.get(0,0)[0]-10.0
+        limUp = hsv.get(0,0)[0]
+    }else {
+        limDown = hsv.get(0,0)[0]-10.0
+        limUp = hsv.get(0,0)[0]+10.0
+    }
+    return listOf(Scalar(limDown, 100.0, 100.0), Scalar(limUp, 255.0, 255.0))
+}
+
+
+fun blobDetectionImageForColors(
+    imgToProcesses: MutableList<MyBitMap>,
+    thresholdValue: Double,
+    storeTargetAreas: MutableList<MutableList<MyClassRectangle>>,
+    colorLabel: String
+): BlobPackColors
+{
+    val storeBlobRectangles: Map<String, MutableList<MutableList<MyClassRectangle>>> = mapOf(
+        colorLabel to arrayListOf(arrayListOf(MyClassRectangle(0.0, 0.0, 1.0, 1.0))))
+    val storePartPos: Map<String, MutableList<MutableList<MutableList<MyClassPoint>>>> = mapOf(
+        colorLabel to arrayListOf(arrayListOf(arrayListOf(MyClassPoint(0.0, 0.0))))) // type: List[List[Point]]
+    // Multiple object detection----------------------------------------------------------
+    // Filter by Area.
+    val areaBlob = arrayOf(limitAreaMin, limitAreaMax)
+    val blobCounter = BlobDetector(
+        threshold = arrayOf(thresholdBlobMin.toFloat(), thresholdBlobMax.toFloat()),
+        flagArea = flagBlobArea, limitArea = areaBlob, flagCircularity = flagBlobCircularity,
+        minCir = minCircularity, flagConvexity = flagBlobConvexity,
+        convexity = arrayOf(limitConvMin, limitConvMax), flagInertia = flagBlobInertia,
+        ratioInertia = arrayOf(limitRatioInertiaMin, limitRatioInertiaMax), flagColor = flagBlobColor
+    )
+    // Filter IMAGE---------------------------------------------------------------------
+    var imgIndex = 0  //Image index
+    var filteredImg: Mat
+    var hsv: Mat
+    var mask: Mat
+    for (img in imgToProcesses) {
+        while(storePartPos[colorLabel]!![imgIndex].size<storeTargetAreas[imgIndex].size){
+            storePartPos[colorLabel]!![imgIndex].add(arrayListOf(MyClassPoint(0.0, 0.0)))
+        }
+        for ((trgIndBlob, area) in storeTargetAreas[imgIndex].withIndex()) {
+            filteredImg = img.clone(area)
+            hsv =  Mat(area.width.toInt(), area.height.toInt(), CvType.CV_8UC3, Scalar(0.0, 0.0, 0.0))
+            //hsv = img.clone(area)
+            //mask = img.clone(area)
+            mask =  Mat(area.width.toInt(), area.height.toInt(), CvType.CV_8UC3, Scalar(255.0, 255.0, 255.0))
+            // It converts the BGR color space of image to HSV color space
+            Imgproc.cvtColor(filteredImg, hsv, Imgproc.COLOR_BGR2HSV)
+            // imgs_filtered.add(hsv)
+            // Threshold of blue in HSV space
+            val limits = calculateHSVThreshold(colorScaleR[colorLabel]!!, colorScaleG[colorLabel]!!,
+                colorScaleB[colorLabel]!!
+            )
+            println("limits of $colorLabel: $limits" )
+            val lowerRGBtoHSV = Scalar(limits[0].`val`[0],limits[0].`val`[1],limits[0].`val`[2])
+            val upperRGBtoHSV = Scalar(limits[1].`val`[0],limits[1].`val`[1],limits[1].`val`[2])
+            // preparing the mask to overlay
+            inRange(hsv,lowerRGBtoHSV, upperRGBtoHSV, mask )
+            //imgs_filtered.add(mask)
+            //println(" massss ${mask.size().width} x ${mask.size().height}")
+            //var count = 0
+            //for (i in 0 until mask.size().width.toInt()){
+            //    for (j in 0 until mask.size().height.toInt()){
+            //        for (k in 0 until mask[j,i].size){
+            //            if (mask[j,i][k]==0.0){
+            //                count += 1
+            //            }
+            //        }
+            //    }
+            //}
+            //println("Xontador = $count")
+            //mask = Imgproc.inRange(hsv, lower_blue, upper_blue)
+            // The black region in the mask has the value of 0,
+            // so when multiplied with original image removes all non-blue regions
+            //filtered_img = Imgproc.bitwise_and(filteredImg, filteredImg, mask=mask)
+            var aux = Mat(area.width.toInt(), area.height.toInt(), CvType.CV_8UC3, Scalar(0.0, 0.0, 0.0))
+            var aux2 = Mat(area.width.toInt(), area.height.toInt(), CvType.CV_8UC3, Scalar(255.0, 255.0, 255.0))
+            bitwise_and(filteredImg,aux2,aux,mask)
+            filteredImg = aux.clone()
+            //imgs_filtered.add(filteredImg)
+            Imgproc.cvtColor(filteredImg, filteredImg, Imgproc.COLOR_HSV2RGB)
+            //imgs_filtered.add(filteredImg)
+            //cv2.imshow('Image filtered color', filtered_img)
+            //cv2.waitKey(0)
+            // Grayscale filter
+            Imgproc.cvtColor(filteredImg, filteredImg, Imgproc.COLOR_BGR2GRAY)
+            // ApplyThreshold
+            var tam = Size(limitErodeX, limitErodeY)
+            Imgproc.erode(
+                filteredImg,
+                filteredImg,
+                Imgproc.getStructuringElement(Imgproc.MORPH_RECT, tam)
+            )
+            tam = Size(limitDilateX, limitDilateY)
+            Imgproc.dilate(
+                filteredImg,
+                filteredImg,
+                Imgproc.getStructuringElement(Imgproc.MORPH_RECT, tam)
+            )
+            Imgproc.threshold(
+                filteredImg,
+                filteredImg,
+                thresholdValue,
+                255.0,
+                Imgproc.THRESH_BINARY_INV
+            )
+            val keyPoints = blobCounter.detectBlobs(filteredImg)
+            val rectangles = blobCounter.blobRectangles(keyPoints)
+            storeBlobRectangles[colorLabel]!![imgIndex] = rectangles
+            for (i in 0 until rectangles.size) {
+                val particleCoordinate = MyClassPoint((keyPoints[i].pt.x), (keyPoints[i].pt.y))
+//                storePartPos[imgIndex][trgInd].add(particleCoordinate)
+                storePartPos[colorLabel]!![imgIndex][trgIndBlob].add(particleCoordinate)
+            }
+        }
+        imgIndex += 1
+    }
+    return BlobPackColors(storePartPos, storeBlobRectangles)
+}
+
 
 fun blobDetectionImage(imgToProcesses: MutableList<MyBitMap>, thresholdValue: Double,
                        storeTargetAreas: MutableList<MutableList<MyClassRectangle>>): BlobPack {
@@ -1668,6 +1827,8 @@ fun blobDetectionImage(imgToProcesses: MutableList<MyBitMap>, thresholdValue: Do
             filteredImg = img.clone(area)
             //            img
             // Grayscale filter
+            println("hsv for all colors")
+            calculateHSVThreshold(1f, 1f, 1f)
             Imgproc.cvtColor(filteredImg, filteredImg, Imgproc.COLOR_BGR2GRAY)
             // ApplyThreshold
             var tam = Size(limitErodeX, limitErodeY)
@@ -1786,6 +1947,9 @@ class StrPack(val meanPartSpacing: MutableList<MutableList<Double>>,
 
 class BlobPack(val storePartPos: MutableList<MutableList<MutableList<MyClassPoint>>>,
                val storeBlobRectangles: MutableList<MutableList<MyClassRectangle>>){
+}
+class BlobPackColors(val storePartPos: Map<String, MutableList<MutableList<MutableList<MyClassPoint>>>>,
+               val storeBlobRectangles: Map<String, MutableList<MutableList<MyClassRectangle>>>){
 }
 
 class BlobDetector (var threshold: Array<Float> = arrayOf(120.0f, 255.0f),

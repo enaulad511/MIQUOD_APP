@@ -41,8 +41,8 @@ import java.util.*
 class ResultsFragment : Fragment() {
     private var navController: NavController? = null
     private lateinit var dataParameter: Results
-    private lateinit var dataShow: List<Map<String, String>>
-    private lateinit var targetsToShow: MutableList<String>
+    private lateinit var dataShow: Map<String, List<Map<String, String>>>
+    private lateinit var targetsToShow: MutableMap<String, MutableList<String>>
     private lateinit var imgUri: UriImg
 
 
@@ -57,12 +57,31 @@ class ResultsFragment : Fragment() {
     ): View {
         // Inflate the layout for this fragment
         dataShow = dataParameter.data
-        targetsToShow = arrayListOf("Target 1")
+        targetsToShow = mutableMapOf("no" to arrayListOf("Target 1"))
         val targetSize = storeTargetAreas[0].size
-        for ((i, item) in dataShow.withIndex()){
-            when (i){
-                0-> targetsToShow[i] = "Target ${i+1}"
-                in 1 until targetSize -> targetsToShow.add(i, "Target ${i+1}")
+        if (colorSelectedCount>0){
+            for (color in colorsSelected){
+                if (color.value){
+                    for ((i, item) in dataShow[color.key]!!.withIndex()){
+                        when (i){
+                            0-> {
+                                targetsToShow[color.key] = arrayListOf("Target ${i+1}")
+                            }
+                            in 1 until targetSize -> {
+                                targetsToShow[color.key]!!.add(i, "Target ${i+1}")
+                            }
+
+                        }
+                    }
+                }
+
+            }
+        }else{
+            for ((i, item) in dataShow["no"]!!.withIndex()){
+                when (i){
+                    0-> targetsToShow["no"]!![i] = "Target ${i+1}"
+                    in 1 until targetSize -> targetsToShow["no"]!!.add(i, "Target ${i+1}")
+                }
             }
         }
         return ComposeView(requireContext()).apply {
@@ -110,22 +129,43 @@ class ResultsFragment : Fragment() {
         val file = File(letDirectory, "Data_${currentDate}_out.txt")
         var text = "Data for $selectionCalculation calculations in $currentDate at $currentTime \n"
         file.appendText(text)
-        text = "Key \t Value \n"
+        text = "Color;\tKey;\tValue \n"
         file.appendText(text)
         var value = ""
-        for (item in parametersResult[0]) {
-            text = "${item.key} \t ${item.value}"
-            for (j in 1 until parametersResult.size) {
-                value = if (!parametersResult[j][item.key].isNullOrBlank()){
-                    parametersResult[j][item.key]!!
-                }else{
-                    "0.0000"
+        if (colorSelectedCount>0){
+            for (color in colorsSelected){
+                if (color.value){
+                    for (item in parametersResult[color.key]!![0]) {
+                        text = "${color.key};\t${item.key};\t${item.value}"
+                        for (j in 1 until parametersResult[color.key]!!.size) {
+                            value = if (!parametersResult[color.key]!![j][item.key].isNullOrBlank()){
+                                parametersResult[color.key]!![j][item.key]!!
+                            }else{
+                                "0.0000"
+                            }
+                            text += ";\t$value"
+                        }
+                        text += "\n"
+                        file.appendText(text)
+                    }
                 }
-                text += "\t $value"
             }
-            text += "\n"
-            file.appendText(text)
+        }else{
+            for (item in parametersResult["no"]!![0]) {
+                text = "no;\t${item.key};\t${item.value}"
+                for (j in 1 until parametersResult["no"]!!.size) {
+                    value = if (!parametersResult["no"]!![j][item.key].isNullOrBlank()){
+                        parametersResult["no"]!![j][item.key]!!
+                    }else{
+                        "0.0000"
+                    }
+                    text += ";\t$value"
+                }
+                text += " \n"
+                file.appendText(text)
+            }
         }
+
     }
     @Composable
     fun Title(title: String){
@@ -133,8 +173,9 @@ class ResultsFragment : Fragment() {
     }
 
     @Composable
-    fun DisplayResultData(parameters: List<Map<String, String>>, flag: Boolean){
+    fun DisplayResultData(parameters: Map<String, List<Map<String, String>>>, flag: Boolean){
         val targetIndToShow by helloViewModel.indTargetShow.observeAsState(initial = 0)
+        val colorToShow by helloViewModel.colorShow.observeAsState(initial = "no")
         if (flag){
             Column(
                 verticalArrangement = Arrangement.SpaceEvenly,
@@ -155,8 +196,8 @@ class ResultsFragment : Fragment() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.height(260.dp)
                         ) {
-                            items(items = parameters[targetIndToShow].keys.toList()){
-                                ResultText(key = it, parameters[targetIndToShow])
+                            items(items = parameters[colorToShow]!![targetIndToShow].keys.toList()){
+                                ResultText(key = it, parameters[colorToShow]!![targetIndToShow])
                             }
                         }
                     }
@@ -164,15 +205,38 @@ class ResultsFragment : Fragment() {
                     Column(
                         modifier = Modifier.width(80.dp)
                     ) {
+                        Text(text = "Color selected:")
+                        Spacer(modifier = Modifier.padding(4.dp))
                         LazyColumn(
                             verticalArrangement = Arrangement.SpaceEvenly,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            items(items = targetsToShow){
-                                TargetToShow(key = it, elements = targetsToShow)
+                            var dummyList = parameters.keys.toList()
+                            if (dummyList.count()>1){
+                                dummyList = mutableListOf<String>()
+                                var i = 0
+                                for (color in parameters.keys){
+                                    if (color != "no"){
+                                        dummyList.add(color)
+                                        i=+1
+                                    }
+                                }
+                            }else{
+                                dummyList = listOf("no")
+                            }
+                            items(items = dummyList){
+                                ColorToShow(key = it, elements = colorsSelected)
                             }
                         }
-
+                        Spacer(modifier = Modifier.padding(15.dp))
+                        LazyColumn(
+                            verticalArrangement = Arrangement.SpaceEvenly,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            items(items = targetsToShow[colorToShow]!!){
+                                TargetToShow(key = it, elements = targetsToShow[colorToShow]!!)
+                            }
+                        }
                     }
                 }
                 DisplayImageTarget(targetIndToShow)
@@ -192,30 +256,53 @@ class ResultsFragment : Fragment() {
 
     @Composable
     fun DisplayImageTarget(targetInd: Int) {
+        val colorToShow by helloViewModel.colorShow.observeAsState(initial = "no")
         var bitmap = MediaStore.Images.Media.getBitmap(requireContext().contentResolver, imgUri.dataUri)
+        var centerX = 0f
+        var centerY = 0f
         val rectangle = storeTargetAreas[0][targetInd]
         bitmap = Bitmap.createBitmap(bitmap, rectangle.y.toInt(), rectangle.x.toInt(),
             rectangle.height.toInt(), rectangle.width.toInt())
+        // Utils.matToBitmap(imgs_filtered[10], bitmap);
         val widthImg = bitmap.width
         val heightImg = bitmap.height
         val arOriginal = widthImg.toFloat()/heightImg.toFloat()
-        val screenWidthVerticalPosition = 360
+        val screenWidthVerticalPosition = resources.displayMetrics.widthPixels
+        var vHeight = screenWidthVerticalPosition.toFloat()/ arOriginal
+        var vWidth = screenWidthVerticalPosition.toFloat()
+        var arPointsW = widthImg.toFloat()/screenWidthVerticalPosition.toFloat()
+        var arPointsH = heightImg.toFloat()/vHeight
         var scaleFlag = false
-        if (widthImg>screenWidthVerticalPosition){
+        val heightFactor = 5.9f
+        val arCanva = screenWidthVerticalPosition.toFloat()/(resources.displayMetrics.heightPixels/heightFactor)
+        if (heightImg>resources.displayMetrics.heightPixels/heightFactor){
             scaleFlag = true
-            println("scale activated targets")
+            vHeight = resources.displayMetrics.heightPixels/heightFactor
+            vWidth = vHeight*arOriginal
+            arPointsW =widthImg.toFloat()/vWidth
+            arPointsH = heightImg.toFloat()/vHeight
             bitmap = Bitmap.createScaledBitmap(bitmap,
-                screenWidthVerticalPosition, (screenWidthVerticalPosition/arOriginal).toInt(), false)
+                vWidth.toInt(), vHeight.toInt(), false)
+        }else{
+            if (widthImg>screenWidthVerticalPosition){
+                scaleFlag = true
+                bitmap = Bitmap.createScaledBitmap(bitmap,
+                    vWidth.toInt(), vHeight.toInt(), false)
+            }
         }
+        var arx = 1f
+        var ary = 1f
         var ar = 1f
         if (scaleFlag){
-            ar = arOriginal
+            ar = arCanva
+            arx = arPointsW
+            ary = arPointsH
+            println("Scaled factor: $ar ; $arx; $ary")
         }
         Canvas(
             modifier = Modifier
-                .fillMaxWidth(0.3f)
                 .aspectRatio(ar)
-//                .padding(5.dp)
+                .fillMaxWidth()
         ){
             drawImage(
                 image = bitmap.asImageBitmap()
@@ -225,11 +312,11 @@ class ResultsFragment : Fragment() {
                     println("Not particles to show")
                 }
                 "Particle"-> {
-                    for (item in storeParticlePositions[0][targetInd]){
+                    for (item in strParPosColors[colorToShow]!![0][targetInd]){
                         drawCircle(
-                            color = Color(0xFFFF009C),
-                            radius = 5f,
-                            center = Offset(item.x.toFloat(), item.y.toFloat())
+                            color = Color(0xFFFF0000),
+                            radius = 3f,
+                            center = Offset(item.x.toFloat()/arx, item.y.toFloat()/ary)
                         )
                     }
 
@@ -254,8 +341,34 @@ class ResultsFragment : Fragment() {
         )
     }
 
-
-
+    @Composable
+    fun ColorToShow(key: String, elements: Map<String, Boolean>){
+        if (key == "no"){
+            println("no colors last $elements key $key")
+            Text(text = key,
+                style = MaterialTheme.typography.h6,
+                modifier = Modifier.clickable(
+                    onClick = {
+                        helloViewModel.onSelectedColorShow(key)
+                        println("index to show: $key")
+                    }
+                )
+            )
+        }else{
+            println("colors last")
+            if (elements[key]!!){
+                Text(text = key,
+                    style = MaterialTheme.typography.h6,
+                    modifier = Modifier.clickable(
+                        onClick = {
+                            helloViewModel.onSelectedColorShow(key)
+                            println("index to show: $key")
+                        }
+                    )
+                )
+            }
+        }
+    }
     @Composable
     fun ResultText(key: String, values: Map<String, String>){
         var text = ""
@@ -273,3 +386,4 @@ class ResultsFragment : Fragment() {
         Main("Results")
     }
 }
+

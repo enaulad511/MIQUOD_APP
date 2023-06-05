@@ -156,17 +156,29 @@ class TargetsFragment : Fragment() {
         var bitmap = MediaStore.Images.Media.getBitmap(requireContext().contentResolver, imgUri.dataUri)
         val widthImg = bitmap.width
         val heightImg = bitmap.height
+        val heightFactor = 3.8f
         val arOriginal = widthImg.toFloat()/heightImg.toFloat()
-        val screenWidthVerticalPosition = 1080
-        val verticalHeight = screenWidthVerticalPosition.toFloat()/ arOriginal
-        val arPointsW = widthImg.toFloat()/screenWidthVerticalPosition
-        val arPointsH = heightImg.toFloat()/verticalHeight
+        val screenWidthVerticalPosition = resources.displayMetrics.widthPixels
+        var vHeight = screenWidthVerticalPosition.toFloat()/ arOriginal
+        var vWidth = screenWidthVerticalPosition.toFloat()
+        var arPointsW = widthImg.toFloat()/screenWidthVerticalPosition.toFloat()
+        var arPointsH = heightImg.toFloat()/vHeight
+        val arCanva = screenWidthVerticalPosition.toFloat()/500f
         var scaleFlag = false
-        if (widthImg>screenWidthVerticalPosition){
+        if (heightImg>resources.displayMetrics.heightPixels/heightFactor){
             scaleFlag = true
-            println("scale activated targets")
+            vHeight = resources.displayMetrics.heightPixels/heightFactor
+            vWidth = vHeight*arOriginal
+            arPointsW =widthImg.toFloat()/vWidth
+            arPointsH = heightImg.toFloat()/vHeight
             bitmap = Bitmap.createScaledBitmap(bitmap,
-                screenWidthVerticalPosition, (verticalHeight).toInt(), false)
+                vWidth.toInt(), vHeight.toInt(), false)
+        }else{
+            if (widthImg>screenWidthVerticalPosition){
+                scaleFlag = true
+                bitmap = Bitmap.createScaledBitmap(bitmap,
+                    vWidth.toInt(), vHeight.toInt(), false)
+            }
         }
         var arx = 1f
         var ary = 1f
@@ -214,13 +226,13 @@ class TargetsFragment : Fragment() {
         )*/
         Canvas(
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(arOriginal)
+                .aspectRatio(arCanva)
                 .onGloballyPositioned {
                     centerY = it.boundsInWindow().size.height / 2f
                     centerX = it.boundsInWindow().size.width / 2f
                     println("Center: $centerX and $centerY")
                     println("width: $widthImg and height: $heightImg")
+                    println("Aspect ratio: $arOriginal")
                 }
                 .pointerInteropFilter { motionEvent ->
                     touchX = motionEvent.x

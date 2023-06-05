@@ -101,10 +101,12 @@ class ConfigurationFragment : Fragment() {
         Row (horizontalArrangement = Arrangement.Start){
             Text(text = "Colors to detect:")
             Spacer(Modifier.size(6.dp))
-            if (valCount > 0){
+            colorSelectedCount = if (valCount > 0){
                 Text(text = valCount.toString())
+                valCount
             }else{
                 Text(text = "Default color")
+                0
             }
         }
     }

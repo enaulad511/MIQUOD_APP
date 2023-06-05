@@ -6,7 +6,7 @@ import kotlinx.parcelize.Parcelize
 
 
 @Parcelize
-data class Results (val data: List<Map<String, String>>) : Parcelable {
+data class Results(val data: MutableMap<String, MutableList<MutableMap<String, String>>>) : Parcelable {
 
 }
 
